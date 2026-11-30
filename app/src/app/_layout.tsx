@@ -24,6 +24,7 @@ export default function RootLayout() {
         <Stack.Screen name="onboarding/age" />
         <Stack.Screen name="onboarding/consent" />
         <Stack.Screen name="style/[id]" />
+        <Stack.Screen name="enhance" />
         <Stack.Screen name="generating" options={{ gestureEnabled: false, animation: 'fade' }} />
         <Stack.Screen name="result" options={{ gestureEnabled: false, animation: 'fade' }} />
       </Stack>

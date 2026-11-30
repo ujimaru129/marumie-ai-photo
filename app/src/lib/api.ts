@@ -90,5 +90,14 @@ export async function downloadResult(url: string): Promise<Uint8Array> {
   return r.bytes();
 }
 
+export type Enhanced = Balance & { id: string; image: { url: string; width: number; height: number }; factor: number };
+
+/** 高画質化（ピント補正・ノイズ除去・小さい写真は 4K まで拡大）。1クレジット */
+export async function enhance(jpegUri: string): Promise<Enhanced> {
+  const form = new FormData();
+  form.append('image', (await uploadPart(jpegUri)) as any, 'photo.jpg');
+  return call<Enhanced>('/v1/enhance', { method: 'POST', body: form });
+}
+
 export const report = (generationId: string, variant: number, reason: string) =>
   call<{ ok: true }>('/v1/reports', { method: 'POST', json: true, body: JSON.stringify({ generationId, variant, reason }) });
