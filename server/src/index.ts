@@ -14,10 +14,11 @@
 //   GET  /v1/results/:id/:variant                                         → 画像（本人の端末からだけ）
 //   POST /v1/reports                { generationId, variant, reason, note } → { ok: true }
 
+import { enhance, enhanceFactor, jpegSize, type EnhanceEnv } from "./enhance";
 import { generateOne, type ModelEnv } from "./models";
 import { PROMPTS, STYLES } from "./styles.generated";
 
-export interface Env extends ModelEnv {
+export interface Env extends ModelEnv, EnhanceEnv {
   DB: D1Database;
   RESULTS: R2Bucket;
   VARIANTS: string;
@@ -31,6 +32,9 @@ export interface Env extends ModelEnv {
 const CONSENT_VERSION = "2026-11";
 const RESULT_TTL_MS = 24 * 60 * 60 * 1000;
 const MAX_UPLOAD = 4 * 1024 * 1024;
+// 高画質化は写真を縮めずに受け取る（長い辺 4096px までの JPEG）
+const MAX_ENHANCE_UPLOAD = 12 * 1024 * 1024;
+const ENHANCE_COST = 1;
 const REPORT_REASONS = ["not_me", "inappropriate", "minor", "quality", "other"];
 
 class HttpError extends Error {
@@ -213,6 +217,33 @@ async function handle(req: Request, env: Env, ctx: ExecutionContext): Promise<Re
     await env.DB.prepare("UPDATE generations SET status = 'ok', images = ?, models = ?, finished_at = ? WHERE id = ?")
       .bind(images.length, images.map((x) => x.model).join(","), Date.now(), id).run();
     return json({ id, images, ...(await balance(env, device.id)) });
+  }
+
+  // 高画質化（ピント補正・小さい写真は 4K まで拡大）。1回 1クレジット（無料の回数でも可）。失敗したら返す
+  if (req.method === "POST" && p === "/v1/enhance") {
+    const form = await req.formData();
+    const image = form.get("image");
+    if (!image || typeof image === "string") throw new HttpError(400, "image_required");
+    if (image.size > MAX_ENHANCE_UPLOAD) throw new HttpError(413, "image_too_large");
+    const jpeg = await image.arrayBuffer();
+    const size = jpegSize(new Uint8Array(jpeg));
+    if (!size) throw new HttpError(415, "jpeg_required");
+    if (Math.max(size.width, size.height) > 4096 || Math.min(size.width, size.height) < 64) throw new HttpError(400, "bad_size");
+    const factor = enhanceFactor(size.width, size.height);
+    const paidWith = await charge(env, device.id, ENHANCE_COST);
+    const id = randomHex(16);
+    await env.DB.prepare("INSERT INTO generations (id, device_id, style, prompt, status, paid_with, cost, created_at) VALUES (?, ?, 'enhance', ?, 'running', ?, ?, ?)")
+      .bind(id, device.id, `seedvr2 x${factor}`, paidWith, ENHANCE_COST, Date.now()).run();
+    const r = await enhance(env, jpeg, factor);
+    if (!r.ok) {
+      console.log(JSON.stringify({ enhance: id, failure: r.detail }));
+      await refund(env, device.id, paidWith, ENHANCE_COST);
+      await env.DB.prepare("UPDATE generations SET status = 'failed', finished_at = ? WHERE id = ?").bind(Date.now(), id).run();
+      throw new HttpError(502, "enhance_failed");
+    }
+    await env.RESULTS.put(`results/${device.id}/${id}/0`, r.bytes, { httpMetadata: { contentType: r.type }, customMetadata: { model: "seedvr2", created: String(Date.now()) } });
+    await env.DB.prepare("UPDATE generations SET status = 'ok', images = 1, models = 'seedvr2', finished_at = ? WHERE id = ?").bind(Date.now(), id).run();
+    return json({ id, image: { url: `/v1/results/${id}/0`, width: r.width, height: r.height }, factor, ...(await balance(env, device.id)) });
   }
 
   const res = /^\/v1\/results\/([0-9a-f]{32})\/(\d)$/.exec(p);

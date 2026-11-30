@@ -21,6 +21,14 @@ const upstream = http.createServer((req, res) => {
   req.on("data", (c) => body.push(c));
   req.on("end", () => {
     body = Buffer.concat(body);
+    if (req.url === "/fal-result.jpg") { res.writeHead(200, { "Content-Type": "image/jpeg" }); return res.end(JPEG); }
+    if (req.url.startsWith("/fal-ai/seedvr/upscale/image")) {
+      const b = JSON.parse(body.toString());
+      calls.push({ model: "fal", auth: req.headers.authorization, factor: b.upscale_factor });
+      if (mode === "fal_fail") { res.writeHead(500); return res.end("fal error"); }
+      res.writeHead(200, { "Content-Type": "application/json" });
+      return res.end(JSON.stringify({ image: { url: "http://127.0.0.1:8788/fal-result.jpg", width: 4096, height: 3072, content_type: "image/jpeg" } }));
+    }
     const isMeta = req.url.startsWith("/v1/images/edits");
     const reasoning = isMeta ? (/name="reasoning_strength"\r\n\r\n(\w+)/.exec(body.toString("latin1"))?.[1] ?? "") : "";
     const size = isMeta ? (/name="size"\r\n\r\n([\dx]+)/.exec(body.toString("latin1"))?.[1] ?? "") : "";
@@ -40,12 +48,12 @@ const upstream = http.createServer((req, res) => {
 });
 await new Promise((r) => upstream.listen(8788, "127.0.0.1", r));
 
-fs.writeFileSync(path.join(root, ".dev.vars"), "META_API_KEY=test-meta-key\nGEMINI_API_KEY=test-gemini-key\n");
+fs.writeFileSync(path.join(root, ".dev.vars"), "META_API_KEY=test-meta-key\nGEMINI_API_KEY=test-gemini-key\nFAL_API_KEY=test-fal-key\n");
 fs.rmSync(path.join(root, ".wrangler", "state"), { recursive: true, force: true });
 const wr = path.join(root, "node_modules", ".bin", "wrangler");
 execFileSync(wr, ["d1", "execute", "marumie-ai-photo", "--local", "--file", "schema.sql"], { cwd: root, stdio: "ignore" });
 const dev = spawn(wr, ["dev", "--local", "--port", "8787", "--ip", "127.0.0.1",
-  "--var", "META_BASE_URL:http://127.0.0.1:8788", "--var", "GEMINI_BASE_URL:http://127.0.0.1:8788"], { cwd: root, stdio: ["ignore", "pipe", "pipe"] });
+  "--var", "META_BASE_URL:http://127.0.0.1:8788", "--var", "GEMINI_BASE_URL:http://127.0.0.1:8788", "--var", "FAL_BASE_URL:http://127.0.0.1:8788"], { cwd: root, stdio: ["ignore", "pipe", "pipe"] });
 let log = "";
 dev.stdout.on("data", (d) => (log += d));
 dev.stderr.on("data", (d) => (log += d));
@@ -144,6 +152,33 @@ try {
   r = await gen(token4, "beach_day");
   check("止められたら 422、Gemini で作り直さない", r.status === 422 && !calls.some((c) => c.model === "gemini"));
   check("止められたら無料の回数を返す", (await api("/v1/me", { token: token4 })).data.freeLeft === 1);
+
+  // 高画質化（SeedVR2）。JPEG の見出しに幅と高さだけ書いた写真で、拡大率の決め方を確かめる
+  const sized = (w, h) => Buffer.from([0xff, 0xd8, 0xff, 0xc0, 0x00, 0x11, 0x08, h >> 8, h & 255, w >> 8, w & 255, 0x03, ...Buffer.alloc(200)]);
+  const enh = (token, buf) => {
+    const f = new FormData();
+    f.append("image", new Blob([buf], { type: "image/jpeg" }), "in.jpg");
+    return api("/v1/enhance", { method: "POST", token, form: f });
+  };
+  const d5 = (await api("/v1/devices", { method: "POST", body: { adult: true, consentVersion: "2026-11" } })).data;
+  const token5 = `${d5.deviceId}.${d5.token}`;
+  mode = "ok"; calls.length = 0;
+  r = await enh(token5, sized(1024, 768));
+  check("高画質化: 小さい写真は4倍（長い辺 4096px）", r.status === 200 && calls[0]?.factor === 4 && calls[0]?.auth === "Key test-fal-key", JSON.stringify(calls[0]));
+  check("高画質化: 結果を取得できる", r.status === 200 && (await api(r.data.image.url, { token: token5 })).status === 200);
+  check("高画質化: 1クレジット（無料の回数）を使う", r.data.freeLeft === 0);
+  const d6 = (await api("/v1/devices", { method: "POST", body: { adult: true, consentVersion: "2026-11" } })).data;
+  const token6 = `${d6.deviceId}.${d6.token}`;
+  calls.length = 0;
+  r = await enh(token6, sized(3000, 2000));
+  check("高画質化: 大きい写真は大きさそのまま（ピントだけ直す）", r.status === 200 && calls[0]?.factor === 1);
+  const d7 = (await api("/v1/devices", { method: "POST", body: { adult: true, consentVersion: "2026-11" } })).data;
+  const token7 = `${d7.deviceId}.${d7.token}`;
+  mode = "fal_fail";
+  r = await enh(token7, sized(1024, 768));
+  check("高画質化: 失敗したら 502、回数を返す", r.status === 502 && (await api("/v1/me", { token: token7 })).data.freeLeft === 1);
+  check("高画質化: 4096px を超える写真は 400", (await enh(token7, sized(5000, 3000))).status === 400);
+  mode = "ok";
 
   // 入力のチェック
   mode = "ok";

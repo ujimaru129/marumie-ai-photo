@@ -11,6 +11,7 @@
 | `GET /v1/styles` | スタイルの一覧（名前・仕上げの設定・枠の色などの選択肢・`mirror`）。**指示文は返さない** |
 | `POST /v1/generate` | 写真（JPEG、4MB まで）とスタイルを受け取り、2枚のバリエーションを同時に作る。無料の回数 → クレジットの順で消費。1枚もできなければ返す |
 | `GET /v1/results/:id/:n` | 結果の画像。本人の端末からだけ取れる。24時間で消える |
+| `POST /v1/enhance` | 高画質化（SeedVR2、fal 経由）。写真（JPEG、長い辺 4096px まで、12MB まで）を受け取り、長い辺が 2048px 未満なら 4K まで拡大、それ以上は大きさそのままでピント・ノイズ・圧縮の粗さを直す。1回 1クレジット、失敗したら返す |
 | `POST /v1/reports` | 問題の報告（理由: not_me / inappropriate / minor / quality / other） |
 
 - 認証は `Authorization: Bearer <deviceId>.<token>`。サーバーはトークンのハッシュだけを持つ
@@ -39,6 +40,7 @@ npx wrangler r2 bucket create marumie-ai-photo-results
 npx wrangler r2 bucket lifecycle add marumie-ai-photo-results expire-results results/ --expire-days 1
 npx wrangler secret put META_API_KEY
 npx wrangler secret put GEMINI_API_KEY
+npx wrangler secret put FAL_API_KEY
 npm run deploy
 ```
 

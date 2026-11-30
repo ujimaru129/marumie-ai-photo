@@ -1,6 +1,6 @@
 // MARUMIE AI PHOTO の中継サーバー（Cloudflare Workers）
 // 2026-11-17 公開済み（https://marumie-ai-photo.332-records.workers.dev）。D1 と R2 は作成済み、R2 の results/ は1日で消えるルールつき。
-// APIキー（META_API_KEY・GEMINI_API_KEY）は Cloudflare の画面の「変数とシークレット」で入れる（このファイルには書かない）
+// APIキー（META_API_KEY・GEMINI_API_KEY・FAL_API_KEY）は Cloudflare の画面の「変数とシークレット」で入れる（このファイルには書かない）
 {
   "name": "marumie-ai-photo",
   "main": "src/index.ts",
@@ -16,7 +16,9 @@
     "META_REASONING": "high",
     // テストで差し替えるため（本番はこのまま）
     "META_BASE_URL": "https://api.meta.ai",
-    "GEMINI_BASE_URL": "https://generativelanguage.googleapis.com"
+    "GEMINI_BASE_URL": "https://generativelanguage.googleapis.com",
+    // 高画質化（SeedVR2）を動かす fal
+    "FAL_BASE_URL": "https://fal.run"
   },
   "d1_databases": [
     { "binding": "DB", "database_name": "marumie-ai-photo", "database_id": "353d8481-a765-424e-87d1-1c9b162f5666" }
