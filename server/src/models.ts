@@ -1,5 +1,6 @@
 // 画像 AI の呼び出し。どれも「写真1枚＋指示文 → 画像1枚」の同じ形（検証用の eval/models.py と同じ中身）。
 // APIキーはこのサーバーの secret にだけ置く（アプリには入れない）。
+import { cleanKey } from "./enhance";
 
 export interface ModelEnv {
   META_API_KEY: string;
@@ -52,7 +53,7 @@ export async function meta(env: ModelEnv, jpeg: ArrayBuffer, prompt: string, opt
   try {
     const r = await fetch(`${env.META_BASE_URL}/v1/images/edits`, {
       method: "POST",
-      headers: { Authorization: `Bearer ${env.META_API_KEY}` },
+      headers: { Authorization: `Bearer ${cleanKey(env.META_API_KEY)}` },
       body: form,
       signal: AbortSignal.timeout(opts.timeoutMs ?? 90_000),
     });
@@ -76,7 +77,7 @@ export async function gemini(env: ModelEnv, jpeg: ArrayBuffer, prompt: string, o
   try {
     const r = await fetch(`${env.GEMINI_BASE_URL}/v1beta/models/${GEMINI_MODEL}:generateContent`, {
       method: "POST",
-      headers: { "Content-Type": "application/json", "x-goog-api-key": env.GEMINI_API_KEY },
+      headers: { "Content-Type": "application/json", "x-goog-api-key": cleanKey(env.GEMINI_API_KEY) },
       body: JSON.stringify({
         contents: [{ parts: [{ inline_data: { mime_type: "image/jpeg", data: b64(jpeg) } }, { text: prompt }] }],
         generationConfig: { responseModalities: ["IMAGE"] },

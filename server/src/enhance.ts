@@ -38,7 +38,7 @@ export async function enhance(env: EnhanceEnv, jpeg: ArrayBuffer, factor: number
   try {
     const r = await fetch(`${env.FAL_BASE_URL}/fal-ai/seedvr/upscale/image`, {
       method: "POST",
-      headers: { "Content-Type": "application/json", Authorization: `Key ${env.FAL_API_KEY}` },
+      headers: { "Content-Type": "application/json", Authorization: `Key ${cleanKey(env.FAL_API_KEY)}` },
       body: JSON.stringify({ image_url: `data:image/jpeg;base64,${btoa(s)}`, upscale_mode: "factor", upscale_factor: factor, output_format: "jpg" }),
       signal: AbortSignal.timeout(120_000),
     });
@@ -52,4 +52,9 @@ export async function enhance(env: EnhanceEnv, jpeg: ArrayBuffer, factor: number
   } catch (e) {
     return { ok: false, detail: String(e) };
   }
+}
+
+/** 管理画面で貼り付けたキーに混ざりがちな改行・空白・先頭の「Key 」「Bearer 」を取り除く */
+export function cleanKey(k: string | undefined): string {
+  return (k ?? "").replace(/\s+/g, " ").trim().replace(/^(Key|Bearer)\s+/i, "").replace(/\s/g, "");
 }
