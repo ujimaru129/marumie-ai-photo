@@ -81,11 +81,11 @@ export default function Enhance() {
         </View>
         <ScrollView contentContainerStyle={{ paddingHorizontal: 24, paddingBottom: 24 }} showsVerticalScrollIndicator={false}>
           <Title title={t.enhanceTitle} sub={t.enhanceSub} />
-          <View style={{ marginTop: 20 }}>
+          <View style={{ marginTop: 24 }}>
             {result && picked ? (
               <Compare before={picked.uri} after={result.uri} w={w} h={h} />
             ) : (
-              <Glass radius={24} style={{ width: w, height: h, alignItems: 'center', justifyContent: 'center', overflow: 'hidden' }}>
+              <Glass tint="flat" radius={24} style={{ width: w, height: h, alignItems: 'center', justifyContent: 'center', overflow: 'hidden' }}>
                 {picked ? (
                   <Image source={{ uri: picked.uri }} style={StyleSheet.absoluteFill} contentFit="cover" />
                 ) : (
@@ -110,7 +110,7 @@ export default function Enhance() {
               <RoundAction icon="photo" label={t.pickPhoto} onPress={pick} light />
             </View>
           ) : (
-            <View style={{ gap: 10, marginTop: 16 }}>
+            <View style={{ gap: 8, marginTop: 16 }}>
               <Button title={t.pickPhoto} icon="photo" kind="soft" onPress={pick} disabled={busy} />
               <Button
                 title={free ? t.enhanceRunFree : t.enhanceRun}
@@ -132,5 +132,5 @@ const s = StyleSheet.create({
   bar: { height: 52, paddingHorizontal: 16, justifyContent: 'center', alignItems: 'flex-start' },
   busy: { ...StyleSheet.absoluteFill, backgroundColor: 'rgba(0,0,0,0.45)', alignItems: 'center', justifyContent: 'center' },
   size: { fontSize: 11, color: C.sub, textAlign: 'center', marginTop: 8, letterSpacing: 0.5 },
-  actions: { flexDirection: 'row', justifyContent: 'center', gap: 18, marginTop: 20 },
+  actions: { flexDirection: 'row', justifyContent: 'center', gap: 16, marginTop: 24 },
 });

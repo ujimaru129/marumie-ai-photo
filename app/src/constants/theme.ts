@@ -15,8 +15,12 @@ export const C = {
 
 type W = 500 | 600 | 700 | 800;
 
-const JA: Record<W, string> = { 500: 'NotoSansJP-500', 600: 'NotoSansJP-700', 700: 'NotoSansJP-700', 800: 'NotoSansJP-800' };
-const EN: Record<W, string> = { 500: 'Inter-500', 600: 'Inter-600', 700: 'Inter-700', 800: 'Inter-800' };
+// 極太は使わない。強弱は太さではなく大きさの差で作る（見出しだけ Bold、ほかは Medium）
+const JA: Record<W, string> = { 500: 'NotoSansJP-500', 600: 'NotoSansJP-500', 700: 'NotoSansJP-700', 800: 'NotoSansJP-700' };
+const EN: Record<W, string> = { 500: 'Inter-500', 600: 'Inter-600', 700: 'Inter-600', 800: 'Inter-700' };
+
+/** 余白はこの数字だけを使う */
+export const SP = { xs: 8, s: 12, m: 16, l: 24, xl: 32 } as const;
 
 /** 画面の言語に合わせた書体（日本語は Noto Sans JP、英語は Inter） */
 export const f = (w: W) => ({ fontFamily: (lang === 'ja' ? JA : EN)[w] });

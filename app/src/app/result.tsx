@@ -9,12 +9,11 @@ import { Alert, Modal, Pressable, StyleSheet, Text, View } from 'react-native';
 import { SafeAreaView } from 'react-native-safe-area-context';
 
 import { Ambient } from '@/components/ambient';
-import { Glass } from '@/components/glass';
 import { Icon } from '@/components/icon';
 import { Button, depth, RoundAction } from '@/components/ui';
 import { C, f, fl } from '@/constants/theme';
 import { report } from '@/lib/api';
-import { t } from '@/lib/i18n';
+import { lang, t } from '@/lib/i18n';
 import { saveToPhotos } from '@/lib/save';
 import { useStore } from '@/lib/store';
 
@@ -58,7 +57,7 @@ export default function Result() {
       <View style={s.bar}>
         <RoundAction icon="close" onPress={() => router.dismissTo('/')} size={40} />
         <View style={{ alignItems: 'center' }}>
-          <Text style={[fl(800), { fontSize: 15, color: '#fff', letterSpacing: -0.2 }]}>{result.style.name.en}</Text>
+          <Text style={[f(700), { fontSize: 15, color: '#fff' }]}>{result.style.name[lang]}</Text>
           {result.images.length > 1 && <Text style={[f(500), { fontSize: 11, color: 'rgba(255,255,255,0.6)' }]}>{t.pickOne}</Text>}
         </View>
         <View style={{ width: 40 }} />
@@ -74,10 +73,9 @@ export default function Result() {
             transition={0}
             onLoad={(e) => !hold && setRatio(e.source.width / e.source.height)}
           />
-          <Glass radius={14} style={s.holdTag}>
-            <Text style={[fl(800), { fontSize: 10, letterSpacing: 1, color: C.ink }]}>HOLD</Text>
-            <Text style={[f(700), { fontSize: 11, color: C.ink }]}>{t.hold}</Text>
-          </Glass>
+          <View style={s.holdTag}>
+            <Text style={[f(500), { fontSize: 11, color: '#fff' }]}>{t.hold}</Text>
+          </View>
           {!hold && <Text style={[fl(700), s.ai]}>AI · MARUMIE</Text>}
         </Pressable>
       </View>
@@ -125,20 +123,20 @@ export default function Result() {
 }
 
 const s = StyleSheet.create({
-  wrap: { flex: 1, paddingHorizontal: 20, paddingBottom: 8 },
+  wrap: { flex: 1, paddingHorizontal: 24, paddingBottom: 8 },
   bar: { flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', height: 52 },
-  stage: { flex: 1, marginTop: 6, alignItems: 'center', justifyContent: 'center' },
+  stage: { flex: 1, marginTop: 8, alignItems: 'center', justifyContent: 'center' },
   main: { flex: 1, borderRadius: 22, overflow: 'hidden', backgroundColor: C.fill },
-  holdTag: { position: 'absolute', top: 12, right: 12, flexDirection: 'row', alignItems: 'center', gap: 6, paddingHorizontal: 10, height: 28 },
+  holdTag: { position: 'absolute', top: 12, right: 12, justifyContent: 'center', paddingHorizontal: 12, height: 28, borderRadius: 14, backgroundColor: 'rgba(0,0,0,0.55)' },
   ai: { position: 'absolute', left: 14, top: 18, fontSize: 10, letterSpacing: 1.2, color: '#fff', opacity: 0.85 },
-  thumbs: { flexDirection: 'row', justifyContent: 'center', gap: 10, marginTop: 16 },
+  thumbs: { flexDirection: 'row', justifyContent: 'center', gap: 8, marginTop: 16 },
   thumb: { width: 54, height: 72, borderRadius: 12, overflow: 'hidden', opacity: 0.45 },
   thumbOn: { opacity: 1, borderWidth: 2, borderColor: '#fff' },
-  actions: { flexDirection: 'row', justifyContent: 'center', gap: 18, marginTop: 18 },
+  actions: { flexDirection: 'row', justifyContent: 'center', gap: 16, marginTop: 16 },
   reportRow: { flexDirection: 'row', alignItems: 'center', justifyContent: 'center', gap: 5, marginTop: 16, marginBottom: 4 },
   report: { color: 'rgba(255,255,255,0.6)', fontSize: 12 },
   backdrop: { flex: 1, backgroundColor: 'rgba(0,0,0,0.35)', justifyContent: 'flex-end' },
-  sheet: { backgroundColor: C.bg, paddingHorizontal: 20, paddingTop: 10, paddingBottom: 36, borderTopLeftRadius: 28, borderTopRightRadius: 28 },
-  grabber: { alignSelf: 'center', width: 40, height: 5, borderRadius: 3, backgroundColor: C.line, marginBottom: 14 },
+  sheet: { backgroundColor: C.bg, paddingHorizontal: 24, paddingTop: 8, paddingBottom: 32, borderTopLeftRadius: 28, borderTopRightRadius: 28 },
+  grabber: { alignSelf: 'center', width: 40, height: 5, borderRadius: 3, backgroundColor: C.line, marginBottom: 16 },
   reason: { paddingVertical: 15, paddingHorizontal: 16 },
 });

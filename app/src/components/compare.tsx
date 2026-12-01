@@ -3,9 +3,8 @@ import { Image } from 'expo-image';
 import { useMemo, useState } from 'react';
 import { PanResponder, StyleSheet, Text, View } from 'react-native';
 
-import { Glass } from '@/components/glass';
 import { Lift } from '@/components/ui';
-import { C, fl } from '@/constants/theme';
+import { fl } from '@/constants/theme';
 import { t } from '@/lib/i18n';
 
 export function Compare({ before, after, w, h }: { before: string; after: string; w: number; h: number }) {
@@ -28,12 +27,12 @@ export function Compare({ before, after, w, h }: { before: string; after: string
         </View>
         <View pointerEvents="none" style={[s.divider, { left: split - 1 }]} />
         <View pointerEvents="none" style={[s.knobWrap, { left: split - 22, top: h / 2 - 22 }]}>
-          <Glass radius={22} style={s.knob}>
-            <Text style={[fl(800), { fontSize: 13, color: C.ink, letterSpacing: -1 }]}>‹ ›</Text>
-          </Glass>
+          <View style={s.knob}>
+            <Text style={[fl(700), { fontSize: 13, color: '#111', letterSpacing: -1 }]}>‹ ›</Text>
+          </View>
         </View>
-        <Glass radius={12} style={[s.tag, { left: 12 }]}><Text style={[fl(800), s.tagText]}>{t.before}</Text></Glass>
-        <Glass radius={12} style={[s.tag, { right: 12 }]}><Text style={[fl(800), s.tagText]}>{t.after}</Text></Glass>
+        <View style={[s.tag, { left: 12 }]}><Text style={[fl(600), s.tagText]}>{t.before}</Text></View>
+        <View style={[s.tag, { right: 12 }]}><Text style={[fl(600), s.tagText]}>{t.after}</Text></View>
       </View>
     </Lift>
   );
@@ -42,7 +41,7 @@ export function Compare({ before, after, w, h }: { before: string; after: string
 const s = StyleSheet.create({
   divider: { position: 'absolute', top: 0, bottom: 0, width: 2, backgroundColor: 'rgba(255,255,255,0.9)' },
   knobWrap: { position: 'absolute', width: 44, height: 44, shadowColor: '#000', shadowOpacity: 0.25, shadowRadius: 10, shadowOffset: { width: 0, height: 4 } },
-  knob: { width: 44, height: 44, alignItems: 'center', justifyContent: 'center' },
-  tag: { position: 'absolute', top: 12, paddingHorizontal: 10, height: 24, justifyContent: 'center' },
-  tagText: { fontSize: 10, letterSpacing: 1.4, color: C.ink },
+  knob: { width: 44, height: 44, borderRadius: 22, backgroundColor: '#fff', alignItems: 'center', justifyContent: 'center' },
+  tag: { position: 'absolute', top: 12, paddingHorizontal: 8, height: 24, borderRadius: 12, backgroundColor: 'rgba(0,0,0,0.55)', justifyContent: 'center' },
+  tagText: { fontSize: 10, letterSpacing: 1.4, color: '#fff' },
 });

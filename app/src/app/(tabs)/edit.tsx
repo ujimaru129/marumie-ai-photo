@@ -29,18 +29,18 @@ export default function Edit() {
         <ScrollView contentContainerStyle={{ paddingBottom: 140 }} showsVerticalScrollIndicator={false}>
           {/* 高画質化 */}
           <Title title={t.enhanceTitle} sub={t.enhanceSub} style={{ paddingHorizontal: 24, marginTop: 8 }} />
-          <View style={{ paddingHorizontal: 24, marginTop: 20 }}>
+          <View style={{ paddingHorizontal: 24, marginTop: 24 }}>
             <Compare before={S('enhance_before')} after={S('enhance_after')} w={w} h={(w * 4) / 3} />
             <Text style={[f(500), s.body]}>{t.enhanceBody}</Text>
-            <Button title={t.enhanceCta} icon="ai" onPress={() => router.push('/enhance')} style={{ marginTop: 14 }} />
+            <Button title={t.enhanceCta} icon="ai" onPress={() => router.push('/enhance')} style={{ marginTop: 16 }} />
           </View>
 
           {/* フィルター（次のアップデート） */}
-          <Title title={t.editTitle} sub={t.editSub} style={{ paddingHorizontal: 24, marginTop: 44 }} />
-          <View style={{ paddingHorizontal: 24, marginTop: 20 }}>
+          <Title title={t.editTitle} sub={t.editSub} style={{ paddingHorizontal: 24, marginTop: 32 }} />
+          <View style={{ paddingHorizontal: 24, marginTop: 24 }}>
             <Compare before={S('edit_before')} after={after} w={w} h={(w * 4) / 3} />
           </View>
-          <Caption style={{ marginHorizontal: 24, marginTop: 22 }}>{t.editFilters}</Caption>
+          <Caption style={{ marginHorizontal: 24, marginTop: 24 }}>{t.editFilters}</Caption>
           <ScrollView horizontal showsHorizontalScrollIndicator={false} contentContainerStyle={{ paddingHorizontal: 24, paddingTop: 12, paddingBottom: 12, gap: 12 }}>
             {FILTERS.map((name, i) => (
               <Press key={name} onPress={() => setSel(i)} style={{ alignItems: 'center' }}>
@@ -51,7 +51,6 @@ export default function Edit() {
               </Press>
             ))}
           </ScrollView>
-          <Text style={[f(500), { fontSize: 11, color: C.sub, textAlign: 'center', marginTop: 6 }]}>{t.filtersSoon}</Text>
         </ScrollView>
       </SafeAreaView>
     </View>
@@ -60,6 +59,6 @@ export default function Edit() {
 
 const s = StyleSheet.create({
   bar: { height: 48, paddingHorizontal: 24, justifyContent: 'center' },
-  body: { fontSize: 13, lineHeight: 20, color: C.sub, marginTop: 14 },
+  body: { fontSize: 13, lineHeight: 20, color: C.sub, marginTop: 16 },
   on: { borderWidth: 2, borderColor: C.ink },
 });

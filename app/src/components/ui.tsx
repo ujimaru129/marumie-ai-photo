@@ -60,15 +60,15 @@ export function Button({ title, sub, onPress, disabled, busy, kind = 'primary', 
   const dark = kind === 'primary';
   const color = C.ink;
   return (
-    <Press onPress={onPress} disabled={disabled || busy} haptic style={[dark ? depth.button : depth.soft, disabled || busy ? { opacity: 0.35 } : {}, { borderRadius: 20 }, style ?? {}]}>
-      <Glass tint={dark ? 'clear' : 'light'} radius={20} strong={dark} style={s.btn}>
+    <Press onPress={onPress} disabled={disabled || busy} haptic style={[dark ? depth.button : {}, disabled || busy ? { opacity: 0.35 } : {}, { borderRadius: 20 }, style ?? {}]}>
+      <Glass tint={dark ? 'clear' : 'flat'} radius={20} strong={dark} style={s.btn}>
         {busy ? (
           <ActivityIndicator color={color} />
         ) : (
           <View style={{ alignItems: 'center' }}>
             <View style={{ flexDirection: 'row', alignItems: 'center', gap: 8 }}>
               {icon && <Icon name={icon} size={17} color={color} />}
-              <Text style={[f(700), { fontSize: 15, letterSpacing: 1.2, color }]}>{title}</Text>
+              <Text style={[f(700), { fontSize: 15, letterSpacing: 0.5, color }]}>{title}</Text>
             </View>
             {sub ? <Text style={[f(500), { fontSize: 10, letterSpacing: 0.8, color, opacity: 0.65, marginTop: 2 }]}>{sub}</Text> : null}
           </View>
@@ -80,10 +80,10 @@ export function Button({ title, sub, onPress, disabled, busy, kind = 'primary', 
 
 export function Pill({ label, on, onPress }: { label: string; on?: boolean; onPress: () => void }) {
   return (
-    <Press onPress={onPress} style={on ? depth.soft : {}}>
-      <Glass tint={on ? 'dark' : 'light'} radius={18} style={s.pill}>
-        <Text style={[f(700), { fontSize: 14, color: on ? C.dark : C.ink }]}>{label}</Text>
-      </Glass>
+    <Press onPress={onPress}>
+      <View style={[s.pill, on ? { backgroundColor: C.ink, borderColor: C.ink } : null]}>
+        <Text style={[f(500), { fontSize: 14, color: on ? C.dark : C.ink }]}>{label}</Text>
+      </View>
     </Press>
   );
 }
@@ -107,8 +107,8 @@ export function Caption({ children, style }: { children: string; style?: TextSty
 export function RoundAction({ icon, label, onPress, dark, busy, size = 58, light }: { icon: IconName; label?: string; onPress: () => void; dark?: boolean; busy?: boolean; size?: number; light?: boolean }) {
   return (
     <View style={{ alignItems: 'center', gap: 7 }}>
-      <Press onPress={onPress} disabled={busy} haptic style={[depth.soft, { borderRadius: size / 2 }]}>
-        <Glass tint={dark ? 'clear' : 'light'} radius={size / 2} style={{ width: size, height: size, alignItems: 'center', justifyContent: 'center' }}>
+      <Press onPress={onPress} disabled={busy} haptic style={{ borderRadius: size / 2 }}>
+        <Glass tint={dark ? 'clear' : 'flat'} radius={size / 2} style={{ width: size, height: size, alignItems: 'center', justifyContent: 'center' }}>
           {busy ? <ActivityIndicator color={C.ink} /> : <Icon name={icon} size={size * 0.36} color={C.ink} />}
         </Glass>
       </Press>
@@ -136,9 +136,9 @@ export const depth = StyleSheet.create({
 });
 
 const s = StyleSheet.create({
-  title: { fontSize: 25, lineHeight: 38, letterSpacing: 2, color: C.ink },
+  title: { fontSize: 24, lineHeight: 34, letterSpacing: 0.5, color: C.ink },
   btn: { minHeight: 58, alignItems: 'center', justifyContent: 'center', paddingHorizontal: 24, paddingVertical: 8 },
-  pill: { paddingHorizontal: 18, height: 38, alignItems: 'center', justifyContent: 'center' },
-  check: { flexDirection: 'row', alignItems: 'center', gap: 10, paddingVertical: 10 },
+  pill: { paddingHorizontal: 16, height: 36, borderRadius: 18, borderWidth: StyleSheet.hairlineWidth * 2, borderColor: C.line, alignItems: 'center', justifyContent: 'center' },
+  check: { flexDirection: 'row', alignItems: 'center', gap: 8, paddingVertical: 8 },
   box: { width: 22, height: 22, borderRadius: 7, borderWidth: 1.5, borderColor: C.faint, alignItems: 'center', justifyContent: 'center' },
 });

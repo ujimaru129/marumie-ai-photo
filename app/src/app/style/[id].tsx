@@ -57,8 +57,8 @@ export default function StyleScreen() {
             <Lift radius={24} style={{ width: width * 0.62, height: width * 0.62 * 4 / 3 }}>
               <Image source={{ uri: sample }} style={StyleSheet.absoluteFill} contentFit="cover" />
             </Lift>
-            <Text style={[fl(800), s.name]}>{style.name.en}</Text>
-            {lang === 'ja' && <Text style={[f(700), { fontSize: 13, color: C.ink, marginTop: 2 }]}>{style.name.ja}</Text>}
+            <Text style={[f(700), s.name]}>{style.name[lang]}</Text>
+            {lang === 'ja' && <Text style={[fl(500), { fontSize: 12, color: C.sub, marginTop: 4, letterSpacing: 0.5 }]}>{style.name.en}</Text>}
             {style.desc && <Text style={[f(500), s.desc]}>{style.desc[lang]}</Text>}
           </View>
 
@@ -75,7 +75,7 @@ export default function StyleScreen() {
 
           <View style={{ paddingHorizontal: 24, marginTop: 24 }}>
             <Caption>{t.yourPhoto}</Caption>
-            <Glass radius={22} style={s.photo}>
+            <Glass tint="flat" radius={22} style={s.photo}>
               {picked ? (
                 <Image source={{ uri: picked.uri }} style={StyleSheet.absoluteFill} contentFit="cover" />
               ) : (
@@ -83,21 +83,21 @@ export default function StyleScreen() {
               )}
             </Glass>
             <View style={[s.row, { marginTop: 12 }]}>
-              <Button title={t.pickPhoto} icon="photo" kind="soft" onPress={() => pick(false)} style={{ flex: 1 }} />
-              <Button title={t.takePhoto} icon="camera" kind="soft" onPress={() => pick(true)} style={{ flex: 1 }} />
+              <Button title={t.pickPhoto} icon="photo" kind="soft" onPress={() => pick(false)} style={{ flex: 1, flexBasis: 0 }} />
+              <Button title={t.takePhoto} icon="camera" kind="soft" onPress={() => pick(true)} style={{ flex: 1, flexBasis: 0 }} />
             </View>
           </View>
         </ScrollView>
       </SafeAreaView>
 
-      {/* 下に浮かぶガラスのパネル */}
+      {/* 下に浮かぶ作成パネル（下の内容が透けないよう不透明に） */}
       <View style={[s.footerWrap, { paddingBottom: Math.max(insets.bottom, 12) }]} pointerEvents="box-none">
         <View style={[depth.far, { borderRadius: 28 }]}>
-          <Glass radius={28} strong style={s.footer}>
+          <View style={s.footer}>
             <Check checked={own} label={t.ownPhoto} onToggle={() => setOwn(!own)} />
             <Button title={free ? t.createFree : t.createCredit} sub={free ? t.createFreeSub : t.createCreditSub} icon="ai" onPress={create} disabled={!picked || !own} />
             <Text style={[f(500), s.note]}>{t.sendNote}</Text>
-          </Glass>
+          </View>
         </View>
       </View>
     </View>
@@ -106,11 +106,11 @@ export default function StyleScreen() {
 
 const s = StyleSheet.create({
   bar: { height: 52, paddingHorizontal: 16, justifyContent: 'center', alignItems: 'flex-start' },
-  name: { fontSize: 28, letterSpacing: -0.7, color: C.ink, marginTop: 22 },
-  desc: { fontSize: 13, lineHeight: 19, color: C.sub, marginTop: 6, textAlign: 'center', paddingHorizontal: 40 },
-  row: { flexDirection: 'row', gap: 10, marginTop: 10 },
-  photo: { marginTop: 10, aspectRatio: 4 / 3, alignItems: 'center', justifyContent: 'center' },
+  name: { fontSize: 24, lineHeight: 34, letterSpacing: 0.5, color: C.ink, marginTop: 24 },
+  desc: { fontSize: 13, lineHeight: 19, color: C.sub, marginTop: 8, textAlign: 'center', paddingHorizontal: 40 },
+  row: { flexDirection: 'row', gap: 8, marginTop: 8 },
+  photo: { marginTop: 8, aspectRatio: 4 / 3, alignItems: 'center', justifyContent: 'center' },
   footerWrap: { position: 'absolute', left: 12, right: 12, bottom: 0 },
-  footer: { paddingHorizontal: 16, paddingTop: 4, paddingBottom: 12 },
+  footer: { paddingHorizontal: 16, paddingTop: 4, paddingBottom: 12, borderRadius: 28, backgroundColor: '#26262A', borderWidth: StyleSheet.hairlineWidth * 2, borderColor: C.line },
   note: { fontSize: 10, lineHeight: 15, color: C.sub, textAlign: 'center', marginTop: 8 },
 });

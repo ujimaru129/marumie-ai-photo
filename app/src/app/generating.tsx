@@ -72,7 +72,7 @@ export default function Generating() {
       {error ? (
         <>
           <Text style={[f(700), s.err]}>{error}</Text>
-          <Button title={t.cancel} kind="soft" onPress={() => router.back()} style={{ marginTop: 20, alignSelf: 'stretch' }} />
+          <Button title={t.cancel} kind="soft" onPress={() => router.back()} style={{ marginTop: 24, alignSelf: 'stretch' }} />
         </>
       ) : (
         <>
@@ -91,9 +91,9 @@ const s = StyleSheet.create({
   wrap: { flex: 1, alignItems: 'center', justifyContent: 'center', padding: 32, backgroundColor: C.bg },
   cheki: { width: 230, aspectRatio: 230 / (12 + 206 * 4 / 3 + 48), transform: [{ perspective: 800 }, { rotate: '-4deg' }, { rotateX: '6deg' }] },
   photo: { aspectRatio: 3 / 4, backgroundColor: '#E9E6E0', overflow: 'hidden' },
-  title: { fontSize: 24, color: C.ink, marginTop: 44, letterSpacing: -0.4 },
-  track: { width: 240, height: 3, borderRadius: 2, backgroundColor: 'rgba(255,255,255,0.15)', marginTop: 18, overflow: 'hidden' },
+  title: { fontSize: 24, color: C.ink, marginTop: 32, letterSpacing: -0.4 },
+  track: { width: 240, height: 3, borderRadius: 2, backgroundColor: 'rgba(255,255,255,0.15)', marginTop: 16, overflow: 'hidden' },
   bar: { width: 120, height: 3, borderRadius: 2, backgroundColor: C.ink },
-  sub: { fontSize: 13, color: C.sub, marginTop: 14 },
+  sub: { fontSize: 13, color: C.sub, marginTop: 16 },
   err: { fontSize: 15, lineHeight: 23, color: C.ink, marginTop: 40, textAlign: 'center' },
 });

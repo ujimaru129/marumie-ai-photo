@@ -54,9 +54,9 @@ export default function Age() {
     <Ambient />
     <SafeAreaView style={s.wrap}>
       <Wordmark />
-      <Title title={t.ageTitle} sub={t.ageSub} style={{ marginTop: 28 }} />
+      <Title title={t.ageTitle} sub={t.ageSub} style={{ marginTop: 32 }} />
       <Text style={[f(500), s.body]}>{t.ageBody}</Text>
-      <Glass radius={24} style={s.wheel}>
+      <Glass tint="flat" radius={24} style={s.wheel}>
         <FlatList
           data={years}
           keyExtractor={(y) => String(y)}
@@ -94,7 +94,7 @@ export default function Age() {
 const s = StyleSheet.create({
   wrap: { flex: 1, paddingHorizontal: 24, paddingTop: 12, paddingBottom: 16 },
   body: { fontSize: 14, lineHeight: 21, color: C.sub, marginTop: 12 },
-  wheel: { flex: 1, marginTop: 20, paddingHorizontal: 8 },
+  wheel: { flex: 1, marginTop: 24, paddingHorizontal: 8 },
   row: { height: ROW, alignItems: 'center', justifyContent: 'center', borderRadius: 14 },
   rowOn: { backgroundColor: 'rgba(255,255,255,0.14)', shadowColor: '#000', shadowOpacity: 0.2, shadowRadius: 8, shadowOffset: { width: 0, height: 3 }, elevation: 2 },
   months: { flexDirection: 'row', flexWrap: 'wrap', gap: 8, marginTop: 8 },

@@ -54,7 +54,7 @@ export default function TabsLayout() {
 
 const s = StyleSheet.create({
   barWrap: { position: 'absolute', left: 0, right: 0, alignItems: 'center' },
-  bar: { flexDirection: 'row', paddingHorizontal: 10, paddingVertical: 7, gap: 6 },
+  bar: { flexDirection: 'row', paddingHorizontal: 8, paddingVertical: 7, gap: 8 },
   tab: { width: 74, alignItems: 'center', gap: 3 },
   iconWrap: { width: 44, height: 32, borderRadius: 16, alignItems: 'center', justifyContent: 'center' },
   iconOn: { backgroundColor: C.ink },

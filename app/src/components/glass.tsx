@@ -9,8 +9,12 @@ const LIQUID = isLiquidGlassAvailable();
 
 // tint: 'light' = 暗い地のすりガラス / 'clear' = 透ける白いガラス（大きなボタン） / 'dark' = ほぼ白（選択中の小さな印）
 export function Glass({ children, tint = 'light', radius = 22, style, strong }: {
-  children?: ReactNode; tint?: 'light' | 'dark' | 'clear'; radius?: number; style?: ViewStyle | ViewStyle[]; strong?: boolean;
+  children?: ReactNode; tint?: 'light' | 'dark' | 'clear' | 'flat'; radius?: number; style?: ViewStyle | ViewStyle[]; strong?: boolean;
 }) {
+  // 'flat' はガラスにしない: 面と細い線だけ（ガラスは写真の上に浮かぶ物だけに使う）
+  if (tint === 'flat') {
+    return <View style={[{ borderRadius: radius, overflow: 'hidden', backgroundColor: 'rgba(255,255,255,0.07)', borderWidth: StyleSheet.hairlineWidth * 2, borderColor: 'rgba(255,255,255,0.14)' }, style]}>{children}</View>;
+  }
   if (LIQUID) {
     return (
       <GlassView

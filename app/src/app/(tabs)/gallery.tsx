@@ -32,9 +32,9 @@ export default function Gallery() {
       <SafeAreaView style={{ flex: 1 }} edges={['top']}>
         <View style={s.bar}><Wordmark /></View>
         <ScrollView contentContainerStyle={{ paddingHorizontal: 24, paddingBottom: 140 }}>
-          <Title title={t.galleryTitle} sub={t.gallerySub} style={{ marginTop: 8, marginBottom: 22 }} />
+          <Title title={t.galleryTitle} sub={items.length ? t.galleryCount(items.length) : t.gallerySub} style={{ marginTop: 8, marginBottom: 24 }} />
           {items.length === 0 ? (
-            <Glass radius={24} style={{ padding: 20 }}>
+            <Glass tint="flat" radius={24} style={{ padding: 24 }}>
               <Text style={[f(500), { fontSize: 14, lineHeight: 22, color: C.ink }]}>{t.galleryEmpty}</Text>
             </Glass>
           ) : (
@@ -60,7 +60,6 @@ export default function Gallery() {
                   </View>
                 ))}
               </View>
-              <Text style={[f(500), { fontSize: 11, color: C.sub, textAlign: 'center', marginTop: 8 }]}>{t.galleryNote}</Text>
             </>
           )}
         </ScrollView>
