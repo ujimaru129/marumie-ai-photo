@@ -79,7 +79,7 @@ export default function Styles() {
           <View style={s.center}><ActivityIndicator color={C.ink} /></View>
         ) : (
           <Animated.ScrollView contentContainerStyle={{ paddingBottom: 140 }} showsVerticalScrollIndicator={false}>
-            <Title title={t.stylesTitle2} sub={t.stylesCount(styles.length, (balance?.freeLeft ?? 0) > 0)} style={{ paddingHorizontal: 24, marginTop: 16 }} />
+            <Title title={t.stylesTitle2} sub={t.stylesCount(styles.length)} note={(balance?.freeLeft ?? 0) > 0 ? t.stylesFree : undefined} style={{ paddingHorizontal: 24, marginTop: 16 }} />
 
             <Caption style={{ marginHorizontal: 24, marginTop: 24 }}>{t.featured}</Caption>
             <Animated.FlatList

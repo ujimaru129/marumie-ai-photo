@@ -28,7 +28,7 @@ export default function Edit() {
         <View style={s.bar}><Wordmark /></View>
         <ScrollView contentContainerStyle={{ paddingBottom: 140 }} showsVerticalScrollIndicator={false}>
           {/* 高画質化 */}
-          <Title title={t.enhanceTitle} sub={t.enhanceSub} style={{ paddingHorizontal: 24, marginTop: 8 }} />
+          <Title title={t.enhanceTitle} sub={t.enhanceSub} small style={{ paddingHorizontal: 24, marginTop: 8 }} />
           <View style={{ paddingHorizontal: 24, marginTop: 24 }}>
             <Compare before={S('enhance_before')} after={S('enhance_after')} w={w} h={(w * 4) / 3} />
             <Text style={[f(500), s.body]}>{t.enhanceBody}</Text>

@@ -80,7 +80,7 @@ export default function Enhance() {
           <RoundAction icon="back" onPress={() => router.back()} size={40} />
         </View>
         <ScrollView contentContainerStyle={{ paddingHorizontal: 24, paddingBottom: 24 }} showsVerticalScrollIndicator={false}>
-          <Title title={t.enhanceTitle} sub={t.enhanceSub} />
+          <Title title={t.enhanceTitle} sub={t.enhanceSub} small />
           <View style={{ marginTop: 24 }}>
             {result && picked ? (
               <Compare before={picked.uri} after={result.uri} w={w} h={h} />

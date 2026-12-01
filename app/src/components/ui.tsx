@@ -44,11 +44,22 @@ export function Wordmark({ height = 19, paper = true }: { height?: number; paper
 }
 
 /** Must のような2行の見出し（黒の見出し＋薄い副題、同じ大きさ） */
-export function Title({ title, sub, style, light }: { title: string; sub?: string; style?: ViewStyle; light?: boolean }) {
+// sub: 見出しと同じ大きさの2行目 / note: sub のうしろに小さく添える補足 / small: 2行目を小さな1行にする
+export function Title({ title, sub, note, small, style, light }: { title: string; sub?: string; note?: string; small?: boolean; style?: ViewStyle; light?: boolean }) {
+  const subColor = light ? 'rgba(255,255,255,0.55)' : C.faint;
   return (
     <View style={style}>
       <Text style={[f(800), s.title, light && { color: '#fff' }]}>{title}</Text>
-      {sub ? <Text style={[f(800), s.title, { color: light ? 'rgba(255,255,255,0.55)' : C.faint }]}>{sub}</Text> : null}
+      {sub ? (
+        small ? (
+          <Text style={[f(500), { fontSize: 13, lineHeight: 20, letterSpacing: 0.3, color: C.sub, marginTop: 4 }]} numberOfLines={1} adjustsFontSizeToFit>{sub}</Text>
+        ) : (
+          <Text style={[f(800), s.title, { color: subColor }]}>
+            {sub}
+            {note ? <Text style={[f(500), { fontSize: 13, letterSpacing: 0.3, color: subColor }]}>{' '}{note}</Text> : null}
+          </Text>
+        )
+      ) : null}
     </View>
   );
 }

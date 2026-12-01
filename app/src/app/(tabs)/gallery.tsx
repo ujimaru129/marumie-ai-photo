@@ -32,7 +32,7 @@ export default function Gallery() {
       <SafeAreaView style={{ flex: 1 }} edges={['top']}>
         <View style={s.bar}><Wordmark /></View>
         <ScrollView contentContainerStyle={{ paddingHorizontal: 24, paddingBottom: 140 }}>
-          <Title title={t.galleryTitle} sub={items.length ? t.galleryCount(items.length) : t.gallerySub} style={{ marginTop: 8, marginBottom: 24 }} />
+          <Title title={t.galleryTitle} style={{ marginTop: 8, marginBottom: 24 }} />
           {items.length === 0 ? (
             <Glass tint="flat" radius={24} style={{ padding: 24 }}>
               <Text style={[f(500), { fontSize: 14, lineHeight: 22, color: C.ink }]}>{t.galleryEmpty}</Text>
