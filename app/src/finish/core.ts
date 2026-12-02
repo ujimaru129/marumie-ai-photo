@@ -306,6 +306,101 @@ export function mastheadCompose(Sk: S, img: SkImage, masthead: SkImage, frame: S
   return snapshot(s);
 }
 
+/** ロック誌の型: 頭のてっぺんと足元の高さ（台紙の高さに対する割合） */
+export const ROCK = { head: 0.105, foot: 0.965 } as const;
+
+/**
+ * ロック誌の表紙を組む: 決まった台紙（STYLE / ICON の文字とコラージュ）の上に、人物だけを切り抜いて置く。
+ * AI には白い背景の全身写真だけを作らせる。人物は頭のてっぺん〜足元が台紙の決まった高さに来るよう大きさをそろえ、左右の真ん中に置く。
+ * 人物が見つからなければ、写真をそのまま返す
+ */
+export function plateCompose(Sk: S, img: SkImage, plate: SkImage, cm: ClassMap | null): SkImage {
+  if (!cm) return img;
+  const S = cm.size;
+  let v0 = Infinity, v1 = -Infinity, uSum = 0, n = 0;
+  for (let v = 0; v < S; v++) for (let u = 0; u < S; u++) {
+    if (cm.classMap[v * S + u] > 0) { v0 = Math.min(v0, v); v1 = Math.max(v1, v); uSum += u; n++; }
+  }
+  if (n < 50) return img;
+  const m = mapper(cm, img.width(), img.height());
+  const top = headTop(cm, img.width(), img.height()) ?? m.y(v0);
+  const bottom = m.y(v1);
+  const cx = m.x(uSum / n);
+  const W = plate.width();
+  const H = plate.height();
+  const sc = ((ROCK.foot - ROCK.head) * H) / Math.max(bottom - top, 1);
+  const dx = W / 2 - cx * sc;
+  const dy = ROCK.head * H - top * sc;
+  const s = surface(Sk, W, H);
+  const cv = s.getCanvas();
+  cv.drawImage(plate, 0, 0);
+  const cut = cutout(Sk, img, cm);
+  if (cut) {
+    cv.save(); cv.translate(dx, dy); cv.scale(sc, sc);
+    cv.drawImage(cut, 0, 0);
+    cv.restore();
+  }
+  return snapshot(s);
+}
+
+/**
+ * 白い背景の写真から人物を切り抜く（写真と同じ大きさの、背景が透明な画像）。
+ * 分類マップ（粗い）で人物の場所を決め、輪郭のまわりだけは画素ごとに「背景の白からどれだけ離れた色か」で透け具合を決める（髪の毛先もなめらかに）
+ */
+export function cutout(Sk: S, img: SkImage, cm: ClassMap): SkImage | null {
+  const w = img.width();
+  const h = img.height();
+  const px = pixels(img);
+  const S = cm.size;
+  // 人物（1）を少し広げた範囲と、少し縮めた範囲（分類マップの上で 2 マス）
+  const grow = (src: Uint8Array, on: boolean) => {
+    let cur = src;
+    for (let k = 0; k < 2; k++) {
+      const nx = new Uint8Array(S * S);
+      for (let v = 0; v < S; v++) for (let u = 0; u < S; u++) {
+        let hit = !on;
+        for (let dv = -1; dv <= 1; dv++) for (let du = -1; du <= 1; du++) {
+          const uu = u + du, vv = v + dv;
+          const val = uu >= 0 && vv >= 0 && uu < S && vv < S ? cur[vv * S + uu] : 0;
+          if (on ? val : !val) hit = on;
+        }
+        nx[v * S + u] = hit ? 1 : 0;
+      }
+      cur = nx;
+    }
+    return cur;
+  };
+  const person = new Uint8Array(S * S);
+  for (let i = 0; i < S * S; i++) person[i] = cm.classMap[i] > 0 ? 1 : 0;
+  const outer = grow(person, true);
+  const inner = grow(person, false);
+  // 背景の色: 四隅の平均
+  const bg = [0, 0, 0];
+  let n = 0;
+  for (const [x0, y0] of [[0, 0], [w - 24, 0], [0, h - 24], [w - 24, h - 24]]) {
+    for (let y = y0; y < y0 + 24; y++) for (let x = x0; x < x0 + 24; x++) { const i = (y * w + x) * 4; bg[0] += px[i]; bg[1] += px[i + 1]; bg[2] += px[i + 2]; n++; }
+  }
+  for (let c = 0; c < 3; c++) bg[c] /= n;
+  const m = mapper(cm, w, h);
+  const out = new Uint8Array(w * h * 4);
+  for (let y = 0; y < h; y++) {
+    const v = Math.min(S - 1, Math.max(0, Math.floor(y * m.scale + m.dy)));
+    for (let x = 0; x < w; x++) {
+      const u = Math.min(S - 1, Math.max(0, Math.floor(x * m.scale + m.dx)));
+      const i = (y * w + x) * 4;
+      const k = v * S + u;
+      let a = 0;
+      if (inner[k]) a = 255;
+      else if (outer[k]) {
+        const d = Math.max(Math.abs(px[i] - bg[0]), Math.abs(px[i + 1] - bg[1]), Math.abs(px[i + 2] - bg[2]));
+        a = Math.round(Math.min(Math.max((d - 10) / 50, 0), 1) * 255);
+      }
+      out[i] = px[i]; out[i + 1] = px[i + 1]; out[i + 2] = px[i + 2]; out[i + 3] = a;
+    }
+  }
+  return Sk.Image.MakeImage({ width: w, height: h, colorType: COLOR_RGBA8888, alphaType: ALPHA_UNPREMUL }, Sk.Data.fromBytes(out), w * 4);
+}
+
 /** 分類マップから、人物のところだけ不透明なマスク画像（256×256）を作る */
 function maskImage(Sk: S, cm: ClassMap): SkImage | null {
   const n = cm.size * cm.size;

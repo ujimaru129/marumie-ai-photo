@@ -1,5 +1,5 @@
 {
-  "_説明": "アプリに並べるスタイルの一覧（2026-11-17 時点の案）。prompt は styles/<名前>.txt、仕上げは signature.json。options があるスタイルは、利用者が選べる（選んだ値で使う指示文が変わる）。post は端末で後から重ねる処理（cover = 雑誌の題字、booth = MARUMIE PHOTO のロゴ、masthead = モード誌の題字を人物の後ろに置き、枠をのせる）",
+  "_説明": "アプリに並べるスタイルの一覧（2026-11-17 時点の案）。prompt は styles/<名前>.txt、仕上げは signature.json。options があるスタイルは、利用者が選べる（選んだ値で使う指示文が変わる）。post は端末で後から重ねる処理（cover = 雑誌の題字、booth = MARUMIE PHOTO のロゴ、masthead = モード誌の題字を人物の後ろに置き、枠をのせる、plate = 決まった台紙に人物を切り抜いて置く）",
   "styles": [
     {"id": "pro_camera", "desc": {"ja": "うまく撮れなかった写真を、プロが一眼で撮ったように", "en": "Turn a so-so shot into a pro camera photo"}, "kind": "effect", "name": {"ja": "プロカメラ", "en": "Pro Cam"},
      "options": {"set": {"label": {"ja": "セット", "en": "Set"}, "default": "c",
@@ -13,7 +13,7 @@
     {"id": "neon_night", "desc": {"ja": "夜の街のネオンに照らされて", "en": "Lit by neon signs on a city night"}, "kind": "effect", "name": {"ja": "ネオン", "en": "Neon Night"}, "prompt": "neon_night"},
     {"id": "korean_studio", "desc": {"ja": "韓国の写真館のような、明るくきれいなポートレート", "en": "Bright, clean portrait like a Seoul photo studio"}, "kind": "template", "name": {"ja": "韓国スタジオ", "en": "Korean Studio"}, "prompt": "korean_studio"},
     {"id": "cafe_window", "desc": {"ja": "カフェの窓辺のやわらかい光", "en": "Soft window light in a café"}, "kind": "template", "name": {"ja": "カフェ", "en": "Cafe Window"}, "prompt": "cafe_window"},
-    {"id": "magazine_cover", "desc": {"ja": "赤と黒のコラージュ、ロックな表紙", "en": "Red-and-black collage rock cover"}, "kind": "template", "name": {"ja": "雑誌 ロック", "en": "Magazine Rock"}, "prompt": "magazine_rock"},
+    {"id": "magazine_cover", "desc": {"ja": "赤と黒のコラージュ、ロックな表紙", "en": "Red-and-black collage rock cover"}, "kind": "template", "name": {"ja": "雑誌 ロック", "en": "Magazine Rock"}, "prompt": "magazine_rock", "post": "plate"},
     {"id": "magazine_mode", "desc": {"ja": "白黒のモード誌の表紙", "en": "Black-and-white high-fashion cover"}, "kind": "template", "name": {"ja": "雑誌 モード", "en": "Magazine Mode"}, "prompt": "magazine_mode", "post": "masthead"},
     {"id": "album_cover", "desc": {"ja": "K-POP のアルバムジャケットのように", "en": "Like a K-pop album cover"}, "kind": "template", "name": {"ja": "アルバムジャケット", "en": "Album Cover"}, "prompt": "album_cover"},
     {"id": "tokyo_crossing", "desc": {"ja": "渋谷の交差点で撮ったストリートスナップ", "en": "Street snap at a Tokyo crossing"}, "kind": "template", "name": {"ja": "東京", "en": "Tokyo"}, "prompt": "tokyo_crossing"},

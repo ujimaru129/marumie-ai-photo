@@ -5,7 +5,7 @@ import { Asset } from 'expo-asset';
 import type { Style } from '@/lib/api';
 import { storeResult } from '@/lib/files';
 
-import { applyLook, boothLogo, coverCompose, coverCrop, coverVariant, crop, FORMAT_JPEG, mastheadCompose } from './core';
+import { applyLook, boothLogo, coverCompose, coverCrop, coverVariant, crop, FORMAT_JPEG, mastheadCompose, plateCompose } from './core';
 import { finishOf } from './settings';
 import { segment } from './segment';
 
@@ -17,6 +17,7 @@ const ASSETS = {
   wordmarkInk: require('@/assets/brand/wordmark-ink.png'),
   masthead: require('@/assets/brand/masthead-ink.png'),
   modeFrame: require('@/assets/brand/mode-frame.png'),
+  rockPlate: require('@/assets/brand/rock-plate.jpg'),
   wordmarkPaper: require('@/assets/brand/wordmark-paper.png'),
 };
 const LOCKUP_WORDMARK_SHARE = 1200 / 1722; // ロゴ画像の中でワードマークが占める横幅の割合
@@ -64,6 +65,10 @@ export async function finishPhoto(uri: string, style: Style, options: Record<str
     // モード誌: 題字はいつも人物の後ろ（AI には題字なしで作らせ、ここで置く）
     const cm = await segment(img, 'contain').catch(() => null);
     img = mastheadCompose(Skia, img, await asset(ASSETS.masthead), await asset(ASSETS.modeFrame), cm);
+  } else if (style.post === 'plate') {
+    // ロック誌: 決まった台紙に人物だけを切り抜いて置く（いつも同じ型）
+    const cm = await segment(img, 'contain').catch(() => null);
+    img = plateCompose(Skia, img, await asset(ASSETS.rockPlate), cm);
   }
   return storeResult(img.encodeToBytes(FORMAT_JPEG, 95), `${name}.jpg`);
 }
