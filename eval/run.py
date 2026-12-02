@@ -41,8 +41,6 @@ def load_styles(names):
                 c = opt["choices"][opt["default"]]
                 if "text" in c:
                     styles[s["prompt"]] = styles[s["prompt"]].replace("{" + key + "}", c["text"])
-    body = catalog["styles"][0]["options"]["body"]["choices"]["keep"]["text"]
-    styles = {k: v.replace("{body}", body) for k, v in styles.items()}
     return styles
 
 
