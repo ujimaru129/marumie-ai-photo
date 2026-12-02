@@ -253,26 +253,35 @@ export function headTop(cm: ClassMap, w: number, h: number): number | null {
 }
 
 /** モード誌の型（いつも同じ並び）: 出来上がりの大きさ、頭のてっぺんの高さ、題字の幅 */
-export const MODE = { w: 1344, h: 1792, head: 0.13, mastheadWidth: 0.92, overlap: 0.4 } as const;
+export const MODE = { w: 1344, h: 1792, head: 0.115, mastheadWidth: 0.92, overlap: 0.6 } as const;
 
 /**
  * モード誌の表紙を組む（AI には背景と人物だけの写真を作らせ、ここで毎回同じ型に並べる）:
- * 1. 写真を横幅に合わせ、頭のてっぺんがいつも上から 13% に来るよう上下にずらす（足りない上は写真の上の端を伸ばして埋める）
- * 2. 題字 MARUMIE を、文字の下 4 割に頭が入る高さに置く
+ * 1. 写真を枠に収まる大きさにし、頭のてっぺんがいつも上から 11.5% に来るよう上下にずらす（足りない上は写真の上の端を伸ばして埋める）
+ * 2. 題字 MARUMIE を、文字の下 6 割に頭が入る高さに置く
  * 3. 人物だけをもう一度上に重ねる（題字は必ず人物の後ろ）
  * 4. 枠（トンボ・赤い線・号数・バーコード）をいちばん上にのせる
  * cm は写真全体を見た分類マップ（segment(img, 'contain')）。無ければ題字を上にのせるだけ
  */
 export function mastheadCompose(Sk: S, img: SkImage, masthead: SkImage, frame: SkImage, cm: ClassMap | null): SkImage {
   const { w: W, h: H } = MODE;
-  const sc = W / img.width();
+  // 縦長の写真は高さに合わせて縮め（全身が入る）、空いた左右は写真の端を伸ばして埋める
+  const sc = Math.min(W / img.width(), H / img.height());
+  const dx = (W - img.width() * sc) / 2;
   const head = cm ? headTop(cm, img.width(), img.height()) : null;
   const dy = head === null ? 0 : MODE.head * H - head * sc;
   const s = surface(Sk, W, H);
   const cv = s.getCanvas();
   // 写真を下にずらして上が空くときは、写真のいちばん上の行を上へ引き伸ばして埋める（背景と同じ色・明るさのまま）
   if (dy > 0) cv.drawImageRectOptions(img, Sk.XYWHRect(0, 0, img.width(), 2), Sk.XYWHRect(0, 0, W, dy + 2), FILTER_LINEAR, MIPMAP_NONE, null);
-  const place = (cvs: typeof cv) => { cvs.translate(0, dy); cvs.scale(sc, sc); };
+  // 上にずらして下が空くときは、いちばん下の行を下へ伸ばす
+  const end = dy + img.height() * sc;
+  if (end < H) cv.drawImageRectOptions(img, Sk.XYWHRect(0, img.height() - 2, img.width(), 2), Sk.XYWHRect(dx, end - 2, img.width() * sc, H - end + 2), FILTER_LINEAR, MIPMAP_NONE, null);
+  if (dx > 0) {
+    cv.drawImageRectOptions(img, Sk.XYWHRect(0, 0, 2, img.height()), Sk.XYWHRect(0, dy, dx + 2, img.height() * sc), FILTER_LINEAR, MIPMAP_NONE, null);
+    cv.drawImageRectOptions(img, Sk.XYWHRect(img.width() - 2, 0, 2, img.height()), Sk.XYWHRect(W - dx - 2, dy, dx + 2, img.height() * sc), FILTER_LINEAR, MIPMAP_NONE, null);
+  }
+  const place = (cvs: typeof cv) => { cvs.translate(dx, dy); cvs.scale(sc, sc); };
   cv.save(); place(cv); cv.drawImage(img, 0, 0); cv.restore();
   const mw = W * MODE.mastheadWidth;
   const mh = (mw * masthead.height()) / masthead.width();
