@@ -22,7 +22,11 @@ bodI=lambda s,w=700: ImageFont.truetype(F+f'bodoni-moda-latin-{w}-italic.woff',s
 # 題字: 横いっぱいの太い MARUMIE
 m=text_img('MARUMIE',inter8(400))
 m=m.resize((W-40,int(m.height*(W-40)/m.width*1.05)),Image.LANCZOS)
-put(m,20,22)
+# 題字は人物の後ろに敷くので、別の PNG（y2k-masthead.png）に描く
+mast=Image.new('RGBA',(W,H),(0,0,0,0)); mast.alpha_composite(m,(20,22))
+ms=Image.new('RGBA',(W,H),(0,0,0,0)); ms.putalpha(mast.split()[3].filter(ImageFilter.GaussianBlur(10)).point(lambda a:int(a*0.45)))
+mo=Image.new('RGBA',(W,H),(0,0,0,0)); mo.alpha_composite(ms); mo.alpha_composite(mast)
+mo.save('/home/user/marumie-ai-photo/app/assets/brand/y2k-masthead.png',optimize=True)
 top=22+m.height
 put(text_img('ISSUE 12',inter5(34)),28,top+18)
 # 右の見出し（右寄せ）

@@ -19,6 +19,7 @@ const ASSETS = {
   modeFrame: require('@/assets/brand/mode-frame.png'),
   rockPlate: require('@/assets/brand/rock-plate.jpg'),
   y2kCover: require('@/assets/brand/y2k-cover.png'),
+  y2kMasthead: require('@/assets/brand/y2k-masthead.png'),
   wordmarkPaper: require('@/assets/brand/wordmark-paper.png'),
 };
 const LOCKUP_WORDMARK_SHARE = 1200 / 1722; // ロゴ画像の中でワードマークが占める横幅の割合
@@ -73,7 +74,7 @@ export async function finishPhoto(uri: string, style: Style, options: Record<str
   } else if (style.post === 'closeup') {
     // Y2K 誌: 顔の大きさと位置をそろえて切り出し、表紙の文字をのせる
     const cm = await segment(img, 'contain').catch(() => null);
-    img = closeupCompose(Skia, img, await asset(ASSETS.y2kCover), cm);
+    img = closeupCompose(Skia, img, await asset(ASSETS.y2kCover), cm, await asset(ASSETS.y2kMasthead));
   }
   return storeResult(img.encodeToBytes(FORMAT_JPEG, 95), `${name}.jpg`);
 }

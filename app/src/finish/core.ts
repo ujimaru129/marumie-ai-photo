@@ -307,14 +307,14 @@ export function mastheadCompose(Sk: S, img: SkImage, masthead: SkImage, frame: S
 }
 
 /** Y2K 誌の型: 拡大率（枠いっぱいに対して）・顔の上端・顔の中心の横位置（出来上がりに対する割合） */
-export const Y2K = { w: 1344, h: 1792, zoom: 1.02, faceTop: 0.15, faceX: 0.4 } as const;
+export const Y2K = { w: 1344, h: 1792, zoom: 1.02, faceTop: 0.18, faceX: 0.4 } as const;
 
 /**
  * Y2K 誌の表紙を組む: 写真を枠いっぱいに置き、顔が決めた位置に近づくようずらして、表紙の文字をいちばん上にのせる。
  * 下地（ぼかした写真）と縁のぼかしは、写真が枠より小さくなる場合の保険。
  * 顔が見つからなければ、写真を枠いっぱいにして文字をのせる
  */
-export function closeupCompose(Sk: S, img: SkImage, overlay: SkImage, cm: ClassMap | null): SkImage {
+export function closeupCompose(Sk: S, img: SkImage, overlay: SkImage, cm: ClassMap | null, masthead?: SkImage): SkImage {
   const { w: W, h: H } = Y2K;
   const iw = img.width();
   const ih = img.height();
@@ -361,6 +361,23 @@ export function closeupCompose(Sk: S, img: SkImage, overlay: SkImage, cm: ClassM
       cv.drawRect(Sk.XYWHRect(dx, dy, rw, rh), p);
     }
     cv.restore();
+  }
+  // 題字（MARUMIE）は人物の後ろに敷く: 題字を描いてから、人物だけを同じ位置にもう一度重ねる
+  if (masthead) {
+    cv.drawImageRectOptions(masthead, Sk.XYWHRect(0, 0, masthead.width(), masthead.height()), Sk.XYWHRect(0, 0, W, H), FILTER_LINEAR, MIPMAP_NONE, null);
+    const mask = cm ? maskImage(Sk, cm) : null;
+    if (cm && mask) {
+      const m = mapper(cm, iw, ih);
+      cv.saveLayer();
+      cv.drawImageRectOptions(img, Sk.XYWHRect(0, 0, iw, ih), Sk.XYWHRect(dx, dy, rw, rh), FILTER_LINEAR, MIPMAP_NONE, null);
+      const p = Sk.Paint();
+      p.setBlendMode(BLEND_DST_IN);
+      p.setImageFilter(Sk.ImageFilter.MakeBlur(1.5, 1.5, TILE_CLAMP, null));
+      cv.save(); cv.translate(dx, dy); cv.scale(sc, sc);
+      cv.drawImageRectOptions(mask, Sk.XYWHRect(0, 0, cm.size, cm.size), Sk.XYWHRect(-m.dx / m.scale, -m.dy / m.scale, cm.size / m.scale, cm.size / m.scale), FILTER_LINEAR, MIPMAP_NONE, p);
+      cv.restore();
+      cv.restore();
+    }
   }
   cv.drawImageRectOptions(overlay, Sk.XYWHRect(0, 0, overlay.width(), overlay.height()), Sk.XYWHRect(0, 0, W, H), FILTER_LINEAR, MIPMAP_NONE, null);
   return snapshot(s);
