@@ -8,6 +8,8 @@ import { useState } from 'react';
 import { Alert, Modal, Pressable, StyleSheet, Text, View } from 'react-native';
 import { SafeAreaView } from 'react-native-safe-area-context';
 
+import { Zoomable } from '@/components/zoomable';
+
 import { Ambient } from '@/components/ambient';
 import { Icon } from '@/components/icon';
 import { Button, depth, RoundAction } from '@/components/ui';
@@ -65,7 +67,7 @@ export default function Result() {
 
       <View style={s.stage} onLayout={(e) => setBox({ w: e.nativeEvent.layout.width, h: e.nativeEvent.layout.height })}>
       <View style={[depth.far, { shadowOpacity: 0.5, borderRadius: 22, width: Math.min(box.w, box.h * ratio), height: Math.min(box.h, box.w / ratio) }]}>
-        <Pressable style={s.main} onPressIn={() => setHold(true)} onPressOut={() => setHold(false)}>
+        <Zoomable key={current.uri} width={Math.min(box.w, box.h * ratio)} height={Math.min(box.h, box.w / ratio)} onHold={setHold} style={s.main}>
           <Image
             source={{ uri: hold ? result.original : current.uri }}
             style={StyleSheet.absoluteFill}
@@ -73,11 +75,14 @@ export default function Result() {
             transition={0}
             onLoad={(e) => !hold && setRatio(e.source.width / e.source.height)}
           />
+        </Zoomable>
+        {/* 印はピンチで一緒に大きくならないよう、写真の外側に重ねる */}
+        <View pointerEvents="none" style={StyleSheet.absoluteFill}>
           <View style={s.holdTag}>
             <Text style={[f(500), { fontSize: 11, color: '#fff' }]}>{t.hold}</Text>
           </View>
           {!hold && <Text style={[fl(700), s.ai]}>AI · MARUMIE</Text>}
-        </Pressable>
+        </View>
       </View>
       </View>
 
@@ -126,7 +131,7 @@ const s = StyleSheet.create({
   wrap: { flex: 1, paddingHorizontal: 24, paddingBottom: 8 },
   bar: { flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', height: 52 },
   stage: { flex: 1, marginTop: 8, alignItems: 'center', justifyContent: 'center' },
-  main: { flex: 1, borderRadius: 22, overflow: 'hidden', backgroundColor: C.fill },
+  main: { borderRadius: 22, overflow: 'hidden', backgroundColor: C.fill },
   holdTag: { position: 'absolute', top: 12, right: 12, justifyContent: 'center', paddingHorizontal: 12, height: 28, borderRadius: 14, backgroundColor: 'rgba(0,0,0,0.55)' },
   ai: { position: 'absolute', left: 14, top: 18, fontSize: 10, letterSpacing: 1.2, color: '#fff', opacity: 0.85 },
   thumbs: { flexDirection: 'row', justifyContent: 'center', gap: 8, marginTop: 16 },
