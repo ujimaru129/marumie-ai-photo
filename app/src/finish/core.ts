@@ -307,7 +307,7 @@ export function mastheadCompose(Sk: S, img: SkImage, masthead: SkImage, frame: S
 }
 
 /** Y2K 誌の型: 拡大率（枠いっぱいに対して）・顔の上端・顔の中心の横位置（出来上がりに対する割合） */
-export const Y2K = { w: 1344, h: 1792, zoom: 1.0, faceTop: 0.15, faceX: 0.4 } as const;
+export const Y2K = { w: 1344, h: 1792, zoom: 1.02, faceTop: 0.15, faceX: 0.4 } as const;
 
 /**
  * Y2K 誌の表紙を組む: 写真を枠いっぱいに置き、顔が決めた位置に近づくようずらして、表紙の文字をいちばん上にのせる。
@@ -337,25 +337,31 @@ export function closeupCompose(Sk: S, img: SkImage, overlay: SkImage, cm: ClassM
   }
   const s = surface(Sk, W, H);
   const cv = s.getCanvas();
-  // 下地: 同じ写真を枠いっぱいに広げ、強くぼかして暗くする
-  const under = Sk.Paint();
-  under.setImageFilter(Sk.ImageFilter.MakeBlur(40, 40, TILE_CLAMP, null));
-  under.setColorFilter(Sk.ColorFilter.MakeMatrix([0.55, 0, 0, 0, 0, 0, 0.55, 0, 0, 0, 0, 0, 0.55, 0, 0, 0, 0, 0, 1, 0]));
-  cv.drawImageRectOptions(img, Sk.XYWHRect(0, 0, iw, ih), Sk.XYWHRect((W - iw * cover) / 2, (H - ih * cover) / 2, iw * cover, ih * cover), FILTER_LINEAR, MIPMAP_NONE, under);
-  // 写真: 縁を 12% ぼかして重ねる
   const rw = iw * sc, rh = ih * sc;
-  const f = Math.min(rw, rh) * 0.12;
-  cv.saveLayer();
-  cv.drawImageRectOptions(img, Sk.XYWHRect(0, 0, iw, ih), Sk.XYWHRect(dx, dy, rw, rh), FILTER_LINEAR, MIPMAP_NONE, null);
-  const clear = Sk.Color('rgba(0,0,0,0)'), full = Sk.Color('rgba(0,0,0,1)');
-  for (const [x0, y0, x1, y1] of [[dx, 0, dx + rw, 0], [0, dy, 0, dy + rh]]) {
-    const p = Sk.Paint();
-    p.setBlendMode(BLEND_DST_IN);
-    p.setShader(Sk.Shader.MakeLinearGradient({ x: x0, y: y0 }, { x: x1, y: y1 }, [clear, full, full, clear], [0, f / (x1 - x0 + y1 - y0), 1 - f / (x1 - x0 + y1 - y0), 1], TILE_CLAMP));
-    // 写真の外まで広がらないよう、写真の範囲だけに塗る（外はもともと透明）
-    cv.drawRect(Sk.XYWHRect(dx, dy, rw, rh), p);
+  // 写真が枠を全部おおうとき（ふつうはこちら）は、そのまま置く。縁をぼかすと、枠の端に下地が透けて灰色の帯に見えるため
+  const covers = dx <= 0.5 && dy <= 0.5 && dx + rw >= W - 0.5 && dy + rh >= H - 0.5;
+  if (covers) {
+    cv.drawImageRectOptions(img, Sk.XYWHRect(0, 0, iw, ih), Sk.XYWHRect(dx, dy, rw, rh), FILTER_LINEAR, MIPMAP_NONE, null);
+  } else {
+    // 下地: 同じ写真を枠いっぱいに広げ、強くぼかして暗くする
+    const under = Sk.Paint();
+    under.setImageFilter(Sk.ImageFilter.MakeBlur(40, 40, TILE_CLAMP, null));
+    under.setColorFilter(Sk.ColorFilter.MakeMatrix([0.55, 0, 0, 0, 0, 0, 0.55, 0, 0, 0, 0, 0, 0.55, 0, 0, 0, 0, 0, 1, 0]));
+    cv.drawImageRectOptions(img, Sk.XYWHRect(0, 0, iw, ih), Sk.XYWHRect((W - iw * cover) / 2, (H - ih * cover) / 2, iw * cover, ih * cover), FILTER_LINEAR, MIPMAP_NONE, under);
+    // 写真: 縁を 12% ぼかして重ねる
+    const f = Math.min(rw, rh) * 0.12;
+    cv.saveLayer();
+    cv.drawImageRectOptions(img, Sk.XYWHRect(0, 0, iw, ih), Sk.XYWHRect(dx, dy, rw, rh), FILTER_LINEAR, MIPMAP_NONE, null);
+    const clear = Sk.Color('rgba(0,0,0,0)'), full = Sk.Color('rgba(0,0,0,1)');
+    for (const [x0, y0, x1, y1] of [[dx, 0, dx + rw, 0], [0, dy, 0, dy + rh]]) {
+      const p = Sk.Paint();
+      p.setBlendMode(BLEND_DST_IN);
+      p.setShader(Sk.Shader.MakeLinearGradient({ x: x0, y: y0 }, { x: x1, y: y1 }, [clear, full, full, clear], [0, f / (x1 - x0 + y1 - y0), 1 - f / (x1 - x0 + y1 - y0), 1], TILE_CLAMP));
+      // 写真の外まで広がらないよう、写真の範囲だけに塗る（外はもともと透明）
+      cv.drawRect(Sk.XYWHRect(dx, dy, rw, rh), p);
+    }
+    cv.restore();
   }
-  cv.restore();
   cv.drawImageRectOptions(overlay, Sk.XYWHRect(0, 0, overlay.width(), overlay.height()), Sk.XYWHRect(0, 0, W, H), FILTER_LINEAR, MIPMAP_NONE, null);
   return snapshot(s);
 }
