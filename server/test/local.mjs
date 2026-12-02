@@ -189,6 +189,10 @@ try {
   check("JPEG 以外は 415", (await api("/v1/generate", { method: "POST", token: token4, form: f })).status === 415);
   check("知らないスタイルは 400", (await gen(token4, "nope")).status === 400);
   check("知らない枠の色は 400", (await gen(token4, "korean_booth", { "option.frame": "green" })).status === 400);
+  const resort = st.data.styles.find((s) => s.id === "resort_campaign");
+  check("リゾートは写り方とサングラスを選べる", !!resort?.options?.shot && !!resort?.options?.sunglasses);
+  check("選択肢の文はアプリに渡さない", !JSON.stringify(st.data).includes("Framing:"));
+  check("知らない写り方は 400", (await gen(token4, "resort_campaign", { "option.shot": "side" })).status === 400);
 } finally {
   dev.kill();
   upstream.close();

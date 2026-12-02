@@ -34,12 +34,18 @@ function finish(promptName) {
 const styles = catalog.styles.map((s) => {
   const out = { id: s.id, kind: s.kind, name: s.name, desc: s.desc ?? null, post: s.post ?? null, mirror: !!s.mirror, season: s.season ?? null };
   if (s.options) {
+    // 選択肢の書き方は2通り: prompt（選んだ選択肢の指示文をそのまま使う）か、text（スタイルの prompt の {キー} に差し込む）
+    if (s.prompt) { load(s.prompt); out.prompt = s.prompt; out.finish = finish(s.prompt); }
     out.options = {};
     for (const [key, opt] of Object.entries(s.options)) {
       out.options[key] = { label: opt.label, default: opt.default, choices: {} };
       for (const [cid, c] of Object.entries(opt.choices)) {
-        load(c.prompt);
-        out.options[key].choices[cid] = { label: c.label, prompt: c.prompt, finish: finish(c.prompt) };
+        if (c.text !== undefined) {
+          out.options[key].choices[cid] = { label: c.label, text: c.text, finish: out.finish ?? null };
+        } else {
+          load(c.prompt);
+          out.options[key].choices[cid] = { label: c.label, prompt: c.prompt, finish: finish(c.prompt) };
+        }
       }
     }
   } else {

@@ -115,16 +115,25 @@ function publicStyles(versions: Record<string, string> = {}) {
 }
 
 /** スタイルと選んだオプションから、使う指示文の名前を決める */
-function resolvePrompt(styleId: string, form: FormData): string {
+/**
+ * 使う指示文を決める。選択肢が prompt を持つときは、その指示文をそのまま使う（最初の選択肢で決まる）。
+ * 選択肢が text を持つときは、スタイルの指示文の {キー} にその文を差し込む（選択肢をいくつでも組み合わせられる）
+ */
+function resolvePrompt(styleId: string, form: FormData): { name: string; fills: Record<string, string> } {
   const s: any = STYLES.find((x: any) => x.id === styleId);
   if (!s) throw new HttpError(400, "unknown_style");
-  if (!s.options) return s.prompt;
-  // 今はオプションが1つ（枠の色）だけなので、その選択で指示文が決まる
-  const [key, opt] = Object.entries<any>(s.options)[0];
-  const choice = String(form.get(`option.${key}`) ?? opt.default);
-  const c = opt.choices[choice];
-  if (!c) throw new HttpError(400, "unknown_option");
-  return c.prompt;
+  if (!s.options) return { name: s.prompt, fills: {} };
+  const fills: Record<string, string> = {};
+  let name: string | null = s.prompt ?? null;
+  for (const [key, opt] of Object.entries<any>(s.options)) {
+    const choice = String(form.get(`option.${key}`) ?? opt.default);
+    const c = opt.choices[choice];
+    if (!c) throw new HttpError(400, "unknown_option");
+    if (c.text !== undefined) fills[key] = c.text;
+    else if (!name) name = c.prompt;
+  }
+  if (!name) throw new HttpError(500, "no_prompt");
+  return { name, fills };
 }
 
 /** 無料の回数 → クレジットの順で消費する。足りなければ 402。どちらで払ったかを返す（失敗したら返金するため） */
@@ -207,8 +216,10 @@ async function handle(req: Request, env: Env, ctx: ExecutionContext): Promise<Re
     const head = new Uint8Array(jpeg.slice(0, 2));
     if (head[0] !== 0xff || head[1] !== 0xd8) throw new HttpError(415, "jpeg_required");
     const styleId = String(form.get("style") ?? "");
-    const promptName = resolvePrompt(styleId, form);
-    const prompt = { ...PROMPTS[promptName], text: fillDate(PROMPTS[promptName].text, form.get("date")) };
+    const { name: promptName, fills } = resolvePrompt(styleId, form);
+    let text = fillDate(PROMPTS[promptName].text, form.get("date"));
+    for (const [k, v] of Object.entries(fills)) text = text.replaceAll(`{${k}}`, v);
+    const prompt = { ...PROMPTS[promptName], text };
 
     const cost = Number(env.CREDITS_PER_GENERATION);
     const paidWith = await charge(env, device.id, cost);
