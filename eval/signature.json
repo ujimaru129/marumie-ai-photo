@@ -30,7 +30,10 @@
       "lut": "night",
       "strength": 0.8
     },
-    "sakura": null,
+    "sakura": {
+      "lut": null,
+      "grain": 0.25
+    },
     "korean_booth": null,
     "korean_booth_black": null,
     "pro_camera_c": null,
