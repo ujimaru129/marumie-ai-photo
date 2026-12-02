@@ -56,6 +56,17 @@ const styles = catalog.styles.map((s) => {
   return out;
 });
 
+// 確かめ: どのスタイルも、選べる選択肢の組み合わせで指示文の {キー} が全部埋まること（{DATE} はサーバーが入れる）
+for (const s of styles) {
+  const names = s.prompt ? [s.prompt] : [];
+  for (const o of Object.values(s.options ?? {})) for (const c of Object.values(o.choices)) if (c.prompt) names.push(c.prompt);
+  const keys = Object.entries(s.options ?? {}).filter(([, o]) => Object.values(o.choices).some((c) => c.text !== undefined)).map(([k]) => k);
+  for (const n of names) {
+    const left = [...prompts[n].text.matchAll(/\{([a-zA-Z]+)\}/g)].map((m) => m[1]).filter((k) => k !== "DATE" && !keys.includes(k));
+    if (left.length) throw new Error(`${s.id}: 指示文 ${n} の {${left.join("}, {")}} を埋める選択肢がない`);
+  }
+}
+
 const body = `// 自動生成（scripts/build-styles.mjs）。手で直さない
 export const STYLES = ${JSON.stringify(styles, null, 2)} as const;
 export const PROMPTS: Record<string, { text: string; size: string | null }> = ${JSON.stringify(prompts, null, 2)};

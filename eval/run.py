@@ -33,6 +33,16 @@ def load_styles(names):
     # 先頭の [ ] の中の「size=WxH」はモデルへの設定として取り出す（例: [template size=1024x3072]）
     if names != "all":
         styles = {k: v for k, v in styles.items() if k in names.split(",")}
+    # 指示文の {キー}（アプリで選ぶ選択肢）は、検証では各スタイルの既定の選択肢で埋める（体型 = そのまま など）
+    catalog = json.load(open(os.path.join(HERE, "catalog.json"), encoding="utf-8"))
+    for s in catalog["styles"]:
+        if s.get("prompt") in styles:
+            for key, opt in (s.get("options") or {}).items():
+                c = opt["choices"][opt["default"]]
+                if "text" in c:
+                    styles[s["prompt"]] = styles[s["prompt"]].replace("{" + key + "}", c["text"])
+    body = catalog["styles"][0]["options"]["body"]["choices"]["keep"]["text"]
+    styles = {k: v.replace("{body}", body) for k, v in styles.items()}
     return styles
 
 
