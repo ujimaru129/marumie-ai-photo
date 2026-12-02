@@ -37,5 +37,11 @@ export async function segment(img: SkImage, fit: 'cover' | 'contain' = 'cover'):
     for (let c = 1; c < 6; c++) if (out[i * 6 + c] > out[i * 6 + best]) best = c;
     classMap[i] = best;
   }
+  // contain のときの余白（写真の外）は人物ではない: 灰色の余白を髪や肌と間違えることがあるので消す
+  if (fit === 'contain') {
+    const x0 = Math.ceil((SIZE - w * scale) / 2), x1 = Math.floor((SIZE + w * scale) / 2);
+    const y0 = Math.ceil((SIZE - h * scale) / 2), y1 = Math.floor((SIZE + h * scale) / 2);
+    for (let v = 0; v < SIZE; v++) for (let u = 0; u < SIZE; u++) if (u < x0 || u >= x1 || v < y0 || v >= y1) classMap[v * SIZE + u] = 0;
+  }
   return { classMap, size: SIZE, fit };
 }

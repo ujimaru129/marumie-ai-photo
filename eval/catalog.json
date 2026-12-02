@@ -14,7 +14,7 @@
     {"id": "korean_studio", "desc": {"ja": "韓国の写真館のような、明るくきれいなポートレート", "en": "Bright, clean portrait like a Seoul photo studio"}, "kind": "template", "name": {"ja": "韓国スタジオ", "en": "Korean Studio"}, "prompt": "korean_studio"},
     {"id": "cafe_window", "desc": {"ja": "カフェの窓辺のやわらかい光", "en": "Soft window light in a café"}, "kind": "template", "name": {"ja": "カフェ", "en": "Cafe Window"}, "prompt": "cafe_window"},
     {"id": "magazine_cover", "desc": {"ja": "赤と黒のコラージュ、ロックな表紙", "en": "Red-and-black collage rock cover"}, "kind": "template", "name": {"ja": "雑誌 ロック", "en": "Magazine Rock"}, "prompt": "magazine_rock", "post": "plate"},
-    {"id": "magazine_y2k", "desc": {"ja": "フラッシュのアップで、Y2K のアイドル誌の表紙", "en": "Flash close-up on a Y2K idol-magazine cover"}, "kind": "template", "name": {"ja": "雑誌 Y2K", "en": "Magazine Y2K"}, "prompt": "magazine_y2k", "post": "closeup"},
+    {"id": "magazine_y2k", "desc": {"ja": "インスタントカメラの色で、Y2K のアイドル誌の表紙", "en": "Instant-film Y2K idol-magazine cover"}, "kind": "template", "name": {"ja": "雑誌 Y2K", "en": "Magazine Y2K"}, "prompt": "magazine_y2k", "post": "closeup"},
     {"id": "magazine_mode", "desc": {"ja": "白黒のモード誌の表紙", "en": "Black-and-white high-fashion cover"}, "kind": "template", "name": {"ja": "雑誌 モード", "en": "Magazine Mode"}, "prompt": "magazine_mode", "post": "masthead"},
     {"id": "album_cover", "desc": {"ja": "K-POP のアルバムジャケットのように", "en": "Like a K-pop album cover"}, "kind": "template", "name": {"ja": "アルバムジャケット", "en": "Album Cover"}, "prompt": "album_cover"},
     {"id": "tokyo_crossing", "desc": {"ja": "渋谷の交差点で撮ったストリートスナップ", "en": "Street snap at a Tokyo crossing"}, "kind": "template", "name": {"ja": "東京", "en": "Tokyo"}, "prompt": "tokyo_crossing"},

@@ -306,12 +306,12 @@ export function mastheadCompose(Sk: S, img: SkImage, masthead: SkImage, frame: S
   return snapshot(s);
 }
 
-/** Y2K 誌の型: 顔（顔の肌）の高さ・顔の上端・顔の中心の横位置（出来上がりに対する割合） */
-export const Y2K = { w: 1344, h: 1792, faceH: 0.31, faceTop: 0.17, faceX: 0.38 } as const;
+/** Y2K 誌の型: 拡大率（枠いっぱいに対して）・顔の上端・顔の中心の横位置（出来上がりに対する割合） */
+export const Y2K = { w: 1344, h: 1792, zoom: 1.0, faceTop: 0.15, faceX: 0.4 } as const;
 
 /**
- * Y2K 誌の表紙を組む: 顔の大きさと位置がいつも同じになるよう写真を拡大・縮小して置き、表紙の文字をいちばん上にのせる。
- * 縮めて空いた所は、同じ写真をぼかして暗くしたもので埋め、写真の縁はなめらかにぼかしてつなぐ（フラッシュの暗い背景になじむ）。
+ * Y2K 誌の表紙を組む: 写真を枠いっぱいに置き、顔が決めた位置に近づくようずらして、表紙の文字をいちばん上にのせる。
+ * 下地（ぼかした写真）と縁のぼかしは、写真が枠より小さくなる場合の保険。
  * 顔が見つからなければ、写真を枠いっぱいにして文字をのせる
  */
 export function closeupCompose(Sk: S, img: SkImage, overlay: SkImage, cm: ClassMap | null): SkImage {
@@ -319,22 +319,20 @@ export function closeupCompose(Sk: S, img: SkImage, overlay: SkImage, cm: ClassM
   const iw = img.width();
   const ih = img.height();
   const cover = Math.max(W / iw, H / ih);
-  let sc = cover;
+  // 写真は枠いっぱい（少し拡大）にして、顔が決めた位置に近づくよう写真の端の範囲でずらす（縮めて余白は作らない）
+  const sc = cover * Y2K.zoom;
   let dx = (W - iw * sc) / 2;
   let dy = (H - ih * sc) / 2;
   if (cm) {
     const S = cm.size;
-    let v0 = Infinity, v1 = -Infinity, uSum = 0, n = 0;
+    let v0 = Infinity, uSum = 0, n = 0;
     for (let v = 0; v < S; v++) for (let u = 0; u < S; u++) {
-      if (cm.classMap[v * S + u] === 3) { v0 = Math.min(v0, v); v1 = Math.max(v1, v); uSum += u; n++; }
+      if (cm.classMap[v * S + u] === 3) { v0 = Math.min(v0, v); uSum += u; n++; }
     }
     if (n > 30) {
       const m = mapper(cm, iw, ih);
-      const top = m.y(v0);
-      const fh = m.y(v1) - top;
-      sc = Math.min(Math.max((Y2K.faceH * H) / Math.max(fh, 1), cover * 0.7), cover * 1.6);
-      dx = Y2K.faceX * W - m.x(uSum / n) * sc;
-      dy = Y2K.faceTop * H - top * sc;
+      dx = Math.min(0, Math.max(W - iw * sc, Y2K.faceX * W - m.x(uSum / n) * sc));
+      dy = Math.min(0, Math.max(H - ih * sc, Y2K.faceTop * H - m.y(v0) * sc));
     }
   }
   const s = surface(Sk, W, H);
