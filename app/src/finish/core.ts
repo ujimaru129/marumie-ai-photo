@@ -265,21 +265,26 @@ export const MODE = { w: 1344, h: 1792, head: 0.115, mastheadWidth: 0.92, overla
  */
 export function mastheadCompose(Sk: S, img: SkImage, masthead: SkImage, frame: SkImage, cm: ClassMap | null): SkImage {
   const { w: W, h: H } = MODE;
+  const iw = img.width();
+  const ih = img.height();
+  // 人物の見分け方: モード誌の背景は無地の明るい色なので、背景の色との違いで人物（髪・顔・手）を見る。
+  // 部位の分類（cm）は白黒の写真で顔を見落とすことがあるため、位置合わせと切り抜きには使わない（人物の左右の中心だけに使う）
+  const key = backdropKey(img, cm);
+  const head = key.top ?? (cm ? headTop(cm, iw, ih) : null);
   // 縦長の写真は高さに合わせて縮め（全身が入る）、空いた左右は写真の端を伸ばして埋める
-  const sc = Math.min(W / img.width(), H / img.height());
-  const dx = (W - img.width() * sc) / 2;
-  const head = cm ? headTop(cm, img.width(), img.height()) : null;
+  const sc = Math.min(W / iw, H / ih);
+  const dx = (W - iw * sc) / 2;
   const dy = head === null ? 0 : MODE.head * H - head * sc;
   const s = surface(Sk, W, H);
   const cv = s.getCanvas();
   // 写真を下にずらして上が空くときは、写真のいちばん上の行を上へ引き伸ばして埋める（背景と同じ色・明るさのまま）
-  if (dy > 0) cv.drawImageRectOptions(img, Sk.XYWHRect(0, 0, img.width(), 2), Sk.XYWHRect(0, 0, W, dy + 2), FILTER_LINEAR, MIPMAP_NONE, null);
+  if (dy > 0) cv.drawImageRectOptions(img, Sk.XYWHRect(0, 0, iw, 2), Sk.XYWHRect(0, 0, W, dy + 2), FILTER_LINEAR, MIPMAP_NONE, null);
   // 上にずらして下が空くときは、いちばん下の行を下へ伸ばす
-  const end = dy + img.height() * sc;
-  if (end < H) cv.drawImageRectOptions(img, Sk.XYWHRect(0, img.height() - 2, img.width(), 2), Sk.XYWHRect(dx, end - 2, img.width() * sc, H - end + 2), FILTER_LINEAR, MIPMAP_NONE, null);
+  const end = dy + ih * sc;
+  if (end < H) cv.drawImageRectOptions(img, Sk.XYWHRect(0, ih - 2, iw, 2), Sk.XYWHRect(dx, end - 2, iw * sc, H - end + 2), FILTER_LINEAR, MIPMAP_NONE, null);
   if (dx > 0) {
-    cv.drawImageRectOptions(img, Sk.XYWHRect(0, 0, 2, img.height()), Sk.XYWHRect(0, dy, dx + 2, img.height() * sc), FILTER_LINEAR, MIPMAP_NONE, null);
-    cv.drawImageRectOptions(img, Sk.XYWHRect(img.width() - 2, 0, 2, img.height()), Sk.XYWHRect(W - dx - 2, dy, dx + 2, img.height() * sc), FILTER_LINEAR, MIPMAP_NONE, null);
+    cv.drawImageRectOptions(img, Sk.XYWHRect(0, 0, 2, ih), Sk.XYWHRect(0, dy, dx + 2, ih * sc), FILTER_LINEAR, MIPMAP_NONE, null);
+    cv.drawImageRectOptions(img, Sk.XYWHRect(iw - 2, 0, 2, ih), Sk.XYWHRect(W - dx - 2, dy, dx + 2, ih * sc), FILTER_LINEAR, MIPMAP_NONE, null);
   }
   const place = (cvs: typeof cv) => { cvs.translate(dx, dy); cvs.scale(sc, sc); };
   cv.save(); place(cv); cv.drawImage(img, 0, 0); cv.restore();
@@ -287,23 +292,86 @@ export function mastheadCompose(Sk: S, img: SkImage, masthead: SkImage, frame: S
   const mh = (mw * masthead.height()) / masthead.width();
   const top = Math.max(MODE.head * H - mh * (1 - MODE.overlap), H * 0.02);
   cv.drawImageRectOptions(masthead, Sk.XYWHRect(0, 0, masthead.width(), masthead.height()), Sk.XYWHRect((W - mw) / 2, top, mw, mh), FILTER_LINEAR, MIPMAP_NONE, null);
-  if (cm) {
-    const mask = maskImage(Sk, cm);
-    if (mask) {
-      const m = mapper(cm, img.width(), img.height());
-      cv.saveLayer();
-      cv.save(); place(cv); cv.drawImage(img, 0, 0); cv.restore();
-      const p = Sk.Paint();
-      p.setBlendMode(BLEND_DST_IN);
-      p.setImageFilter(Sk.ImageFilter.MakeBlur(1.5, 1.5, TILE_CLAMP, null));
-      cv.save(); place(cv);
-      cv.drawImageRectOptions(mask, Sk.XYWHRect(0, 0, cm.size, cm.size), Sk.XYWHRect(-m.dx / m.scale, -m.dy / m.scale, cm.size / m.scale, cm.size / m.scale), FILTER_LINEAR, MIPMAP_NONE, p);
-      cv.restore();
-      cv.restore();
-    }
+  // 題字が重なる帯の中だけ、人物を切り抜いてもう一度上に重ねる（題字は必ず人物の後ろ）
+  const y0 = Math.max(0, Math.floor((top - dy) / sc) - 2);
+  const y1 = Math.min(ih, Math.ceil((top + mh - dy) / sc) + 2);
+  const band = y1 > y0 ? key.cut(Sk, y0, y1) : null;
+  if (band) {
+    cv.save(); place(cv); cv.drawImage(band, 0, y0); cv.restore();
   }
   cv.drawImageRectOptions(frame, Sk.XYWHRect(0, 0, frame.width(), frame.height()), Sk.XYWHRect(0, 0, W, H), FILTER_LINEAR, MIPMAP_NONE, null);
   return snapshot(s);
+}
+
+/**
+ * 無地の背景の写真で、背景の色との違いから人物を見分ける。
+ * top: 人物（髪）のいちばん上の行。cut(y0, y1): その行の範囲で、行ごとに人物の左端〜右端を塗りつぶした切り抜き（背景は透明）
+ */
+export function backdropKey(img: SkImage, cm: ClassMap | null) {
+  const w = img.width();
+  const h = img.height();
+  const px = pixels(img);
+  // 背景の色: 上の両隅の平均
+  const bg = [0, 0, 0];
+  let n = 0;
+  for (const x0 of [0, w - 40]) for (let y = 0; y < 40; y++) for (let x = x0; x < x0 + 40; x++) {
+    const i = (y * w + x) * 4;
+    bg[0] += px[i]; bg[1] += px[i + 1]; bg[2] += px[i + 2]; n++;
+  }
+  for (let c = 0; c < 3; c++) bg[c] /= n;
+  const T = 28;
+  const isPerson = (x: number, y: number) => {
+    const i = (y * w + x) * 4;
+    return Math.max(Math.abs(px[i] - bg[0]), Math.abs(px[i + 1] - bg[1]), Math.abs(px[i + 2] - bg[2])) > T;
+  };
+  // 人物の左右の中心: 分類があればその重心、なければ写真の真ん中。そこから左右 32% の範囲だけを見る（端の影などを拾わない）
+  let cx = w / 2;
+  if (cm) {
+    const m = mapper(cm, w, h);
+    let sum = 0, cnt = 0;
+    for (let v = 0; v < cm.size; v++) for (let u = 0; u < cm.size; u++) if (cm.classMap[v * cm.size + u] > 0) { sum += u; cnt++; }
+    if (cnt > 50) cx = m.x(sum / cnt);
+  }
+  const xa = Math.max(0, Math.floor(cx - w * 0.32));
+  const xb = Math.min(w - 1, Math.ceil(cx + w * 0.32));
+  let top: number | null = null;
+  for (let y = 0; y < h * 0.6 && top === null; y++) {
+    let c = 0;
+    for (let x = xa; x <= xb; x += 2) if (isPerson(x, y)) c++;
+    if (c >= 6) top = y;
+  }
+  const span = (y: number): [number, number] | null => {
+    let l = -1, r = -1;
+    for (let x = xa; x <= xb; x++) if (isPerson(x, y)) { if (l < 0) l = x; r = x; }
+    return l < 0 ? null : [l, r];
+  };
+  const cut = (Sk: S, y0: number, y1: number): SkImage | null => {
+    const bh = y1 - y0;
+    // 背景が無地でない（行のほとんどが人物に見える）ときは、切り抜かない（題字を消してしまわないため）
+    let wide = 0;
+    const spans: ([number, number] | null)[] = [];
+    for (let y = y0; y < y1; y++) {
+      const sp = span(y);
+      spans.push(sp);
+      if (sp && sp[1] - sp[0] > w * 0.55) wide++;
+    }
+    if (wide > bh * 0.3) return null;
+    const out = new Uint8Array(w * bh * 4);
+    for (let k = 0; k < bh; k++) {
+      const sp = spans[k];
+      if (!sp) continue;
+      const [l, r] = sp;
+      for (let x = l; x <= r; x++) {
+        const i = ((y0 + k) * w + x) * 4;
+        const o = (k * w + x) * 4;
+        out[o] = px[i]; out[o + 1] = px[i + 1]; out[o + 2] = px[i + 2];
+        // 両端の 2 画素は半透明にして、縁をなめらかに
+        out[o + 3] = x - l < 2 || r - x < 2 ? 128 : 255;
+      }
+    }
+    return Sk.Image.MakeImage({ width: w, height: bh, colorType: COLOR_RGBA8888, alphaType: ALPHA_UNPREMUL }, Sk.Data.fromBytes(out), w * 4);
+  };
+  return { top, cut };
 }
 
 /** Y2K 誌の型: 拡大率（枠いっぱいに対して）・顔の上端・顔の中心の横位置（出来上がりに対する割合） */
