@@ -306,6 +306,62 @@ export function mastheadCompose(Sk: S, img: SkImage, masthead: SkImage, frame: S
   return snapshot(s);
 }
 
+/** Y2K 誌の型: 顔（顔の肌）の高さ・顔の上端・顔の中心の横位置（出来上がりに対する割合） */
+export const Y2K = { w: 1344, h: 1792, faceH: 0.31, faceTop: 0.17, faceX: 0.38 } as const;
+
+/**
+ * Y2K 誌の表紙を組む: 顔の大きさと位置がいつも同じになるよう写真を拡大・縮小して置き、表紙の文字をいちばん上にのせる。
+ * 縮めて空いた所は、同じ写真をぼかして暗くしたもので埋め、写真の縁はなめらかにぼかしてつなぐ（フラッシュの暗い背景になじむ）。
+ * 顔が見つからなければ、写真を枠いっぱいにして文字をのせる
+ */
+export function closeupCompose(Sk: S, img: SkImage, overlay: SkImage, cm: ClassMap | null): SkImage {
+  const { w: W, h: H } = Y2K;
+  const iw = img.width();
+  const ih = img.height();
+  const cover = Math.max(W / iw, H / ih);
+  let sc = cover;
+  let dx = (W - iw * sc) / 2;
+  let dy = (H - ih * sc) / 2;
+  if (cm) {
+    const S = cm.size;
+    let v0 = Infinity, v1 = -Infinity, uSum = 0, n = 0;
+    for (let v = 0; v < S; v++) for (let u = 0; u < S; u++) {
+      if (cm.classMap[v * S + u] === 3) { v0 = Math.min(v0, v); v1 = Math.max(v1, v); uSum += u; n++; }
+    }
+    if (n > 30) {
+      const m = mapper(cm, iw, ih);
+      const top = m.y(v0);
+      const fh = m.y(v1) - top;
+      sc = Math.min(Math.max((Y2K.faceH * H) / Math.max(fh, 1), cover * 0.7), cover * 1.6);
+      dx = Y2K.faceX * W - m.x(uSum / n) * sc;
+      dy = Y2K.faceTop * H - top * sc;
+    }
+  }
+  const s = surface(Sk, W, H);
+  const cv = s.getCanvas();
+  // 下地: 同じ写真を枠いっぱいに広げ、強くぼかして暗くする
+  const under = Sk.Paint();
+  under.setImageFilter(Sk.ImageFilter.MakeBlur(40, 40, TILE_CLAMP, null));
+  under.setColorFilter(Sk.ColorFilter.MakeMatrix([0.55, 0, 0, 0, 0, 0, 0.55, 0, 0, 0, 0, 0, 0.55, 0, 0, 0, 0, 0, 1, 0]));
+  cv.drawImageRectOptions(img, Sk.XYWHRect(0, 0, iw, ih), Sk.XYWHRect((W - iw * cover) / 2, (H - ih * cover) / 2, iw * cover, ih * cover), FILTER_LINEAR, MIPMAP_NONE, under);
+  // 写真: 縁を 12% ぼかして重ねる
+  const rw = iw * sc, rh = ih * sc;
+  const f = Math.min(rw, rh) * 0.12;
+  cv.saveLayer();
+  cv.drawImageRectOptions(img, Sk.XYWHRect(0, 0, iw, ih), Sk.XYWHRect(dx, dy, rw, rh), FILTER_LINEAR, MIPMAP_NONE, null);
+  const clear = Sk.Color('rgba(0,0,0,0)'), full = Sk.Color('rgba(0,0,0,1)');
+  for (const [x0, y0, x1, y1] of [[dx, 0, dx + rw, 0], [0, dy, 0, dy + rh]]) {
+    const p = Sk.Paint();
+    p.setBlendMode(BLEND_DST_IN);
+    p.setShader(Sk.Shader.MakeLinearGradient({ x: x0, y: y0 }, { x: x1, y: y1 }, [clear, full, full, clear], [0, f / (x1 - x0 + y1 - y0), 1 - f / (x1 - x0 + y1 - y0), 1], TILE_CLAMP));
+    // 写真の外まで広がらないよう、写真の範囲だけに塗る（外はもともと透明）
+    cv.drawRect(Sk.XYWHRect(dx, dy, rw, rh), p);
+  }
+  cv.restore();
+  cv.drawImageRectOptions(overlay, Sk.XYWHRect(0, 0, overlay.width(), overlay.height()), Sk.XYWHRect(0, 0, W, H), FILTER_LINEAR, MIPMAP_NONE, null);
+  return snapshot(s);
+}
+
 /** ロック誌の型: 頭のてっぺんと足元の高さ（台紙の高さに対する割合） */
 export const ROCK = { head: 0.105, foot: 0.965 } as const;
 

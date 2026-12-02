@@ -98,7 +98,7 @@ try {
   // スタイル一覧に指示文が入っていない
   const st = await api("/v1/styles");
   const text = JSON.stringify(st.data);
-  check("スタイル一覧は19種", st.data.styles.length === 19);
+  check("スタイル一覧は20種", st.data.styles.length === 20);
   check("フォトブースは取り下げ", !st.data.styles.some((s) => s.id === "photobooth"));
   check("スタイル一覧に指示文が入っていない", !text.includes("Using this photo") && !text.includes('"prompt"'));
   const booth = st.data.styles.find((s) => s.id === "korean_booth");

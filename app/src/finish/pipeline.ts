@@ -5,7 +5,7 @@ import { Asset } from 'expo-asset';
 import type { Style } from '@/lib/api';
 import { storeResult } from '@/lib/files';
 
-import { applyLook, boothLogo, coverCompose, coverCrop, coverVariant, crop, FORMAT_JPEG, mastheadCompose, plateCompose } from './core';
+import { applyLook, boothLogo, coverCompose, coverCrop, coverVariant, crop, FORMAT_JPEG, closeupCompose, mastheadCompose, plateCompose } from './core';
 import { finishOf } from './settings';
 import { segment } from './segment';
 
@@ -18,6 +18,7 @@ const ASSETS = {
   masthead: require('@/assets/brand/masthead-ink.png'),
   modeFrame: require('@/assets/brand/mode-frame.png'),
   rockPlate: require('@/assets/brand/rock-plate.jpg'),
+  y2kCover: require('@/assets/brand/y2k-cover.png'),
   wordmarkPaper: require('@/assets/brand/wordmark-paper.png'),
 };
 const LOCKUP_WORDMARK_SHARE = 1200 / 1722; // ロゴ画像の中でワードマークが占める横幅の割合
@@ -69,6 +70,10 @@ export async function finishPhoto(uri: string, style: Style, options: Record<str
     // ロック誌: 決まった台紙に人物だけを切り抜いて置く（いつも同じ型）
     const cm = await segment(img, 'contain').catch(() => null);
     img = plateCompose(Skia, img, await asset(ASSETS.rockPlate), cm);
+  } else if (style.post === 'closeup') {
+    // Y2K 誌: 顔の大きさと位置をそろえて切り出し、表紙の文字をのせる
+    const cm = await segment(img, 'contain').catch(() => null);
+    img = closeupCompose(Skia, img, await asset(ASSETS.y2kCover), cm);
   }
   return storeResult(img.encodeToBytes(FORMAT_JPEG, 95), `${name}.jpg`);
 }
