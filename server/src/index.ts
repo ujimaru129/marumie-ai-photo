@@ -79,6 +79,22 @@ async function auth(req: Request, env: Env): Promise<Device> {
   return row;
 }
 
+/**
+ * 指示文の {DATE} を、フィルムカメラの日付の印の形（'26 12 2）にする。
+ * 日付はアプリが端末の今日を送る（YYYY-M-D）。無い・おかしいときは日本時間の今日。
+ */
+export function fillDate(text: string, raw: unknown): string {
+  if (!text.includes("{DATE}")) return text;
+  let y: number, m: number, d: number;
+  const r = typeof raw === "string" ? /^(\d{4})-(\d{1,2})-(\d{1,2})$/.exec(raw) : null;
+  if (r && +r[2] >= 1 && +r[2] <= 12 && +r[3] >= 1 && +r[3] <= 31) [y, m, d] = [+r[1], +r[2], +r[3]];
+  else {
+    const j = new Date(Date.now() + 9 * 3600_000);
+    [y, m, d] = [j.getUTCFullYear(), j.getUTCMonth() + 1, j.getUTCDate()];
+  }
+  return text.replaceAll("{DATE}", `'${String(y % 100).padStart(2, "0")} ${m} ${d}`);
+}
+
 /** アプリに返すスタイルの一覧（指示文は入れない） */
 function publicStyles() {
   return STYLES.map((s: any) => {
@@ -183,7 +199,7 @@ async function handle(req: Request, env: Env, ctx: ExecutionContext): Promise<Re
     if (head[0] !== 0xff || head[1] !== 0xd8) throw new HttpError(415, "jpeg_required");
     const styleId = String(form.get("style") ?? "");
     const promptName = resolvePrompt(styleId, form);
-    const prompt = PROMPTS[promptName];
+    const prompt = { ...PROMPTS[promptName], text: fillDate(PROMPTS[promptName].text, form.get("date")) };
 
     const cost = Number(env.CREDITS_PER_GENERATION);
     const paidWith = await charge(env, device.id, cost);

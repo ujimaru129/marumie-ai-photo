@@ -79,6 +79,9 @@ export async function generate(jpegUri: string, style: string, options: Record<s
   const form = new FormData();
   form.append('image', (await uploadPart(jpegUri)) as any, 'photo.jpg');
   form.append('style', style);
+  // 使い捨てカメラの日付の印に使う（端末の今日の日付）
+  const d = new Date();
+  form.append('date', `${d.getFullYear()}-${d.getMonth() + 1}-${d.getDate()}`);
   for (const [k, v] of Object.entries(options)) form.append(`option.${k}`, v);
   return call<Generation>('/v1/generate', { method: 'POST', body: form });
 }
