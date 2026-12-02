@@ -27,23 +27,18 @@ top=22+m.height
 put(text_img('ISSUE 12',inter5(34)),28,top+18)
 # 右の見出し（右寄せ）
 R=W-48; y=int(H*0.25)
-n=text_img('10',bodI(150,800)); mh=text_img('must-',bodI(60,600)); hv=text_img('have',bodI(60,600))
-blk=Image.new('RGBA',(n.width+12+max(mh.width,hv.width),n.height),(0,0,0,0)); blk.alpha_composite(n,(0,0)); blk.alpha_composite(mh,(n.width+12,8)); blk.alpha_composite(hv,(n.width+12,8+mh.height-4))
-y+=put(blk,R,y,'r')+2
-for s in ['FASHION ITEMS','FOR WINTER']: y+=put(text_img(s,inter7(58),0.72),R,y,'r')+4
-y+=60
-y+=put(text_img('K-POP',bodI(96,800)),R,y,'r')+4
-for s in ['RELEASES TO','ANTICIPATE']: y+=put(text_img(s,inter7(58),0.72),R,y,'r')+4
-y+=60
-y+=put(text_img('THE ART OF',inter7(50),0.72),R,y,'r')+2
-y+=put(text_img('SLOW',bodI(96,800)),R,y,'r')+2
-y+=put(text_img('LIVING',inter7(58),0.72),R,y,'r')
+y+=put(text_img('Freer,',bodI(104,800)),R,y,'r')-6
+y+=put(text_img('cuter.',bodI(104,800)),R,y,'r')+6
+for s in ['THE ME I WANT','TO SHOW']: y+=put(text_img(s,inter7(56),0.72),R,y,'r')+4
+y+=64
+for s in ['CULTURE','PHOTO','FASHION']: y+=put(text_img(s,inter7(56),0.72),R,y,'r')+4
+y+=put(text_img('& music',bodI(80,800)),R,y,'r')
 # 下の大見出し（中央）
-cx=W//2+60; y=int(H*0.78)
-y+=put(text_img('ONE ON ONE',inter5(66),0.9),cx,y,'c')+6
-y+=put(text_img('IT GIRL',inter8(190),1.0),cx,y,'c')+12
-y+=put(text_img('STYLE, MUSIC',inter5(44)),cx,y,'c')+6
-put(text_img('& WHAT\'S NEXT',inter5(44)),cx,y,'c')
+cx=W//2+60; y=int(H*0.775)
+y+=put(text_img('OFF TO MEET',inter5(62),0.9),cx,y,'c')+6
+y+=put(text_img('NEW ME',inter8(190),1.0),cx,y,'c')+12
+y+=put(text_img("THE ONE I DON'T",inter5(44)),cx,y,'c')+6
+put(text_img('KNOW YET',inter5(44)),cx,y,'c')
 # 読みやすさのための、ごく薄い影（文字の後ろ）
 alpha=layer.split()[3]
 sh=Image.new('RGBA',(W,H),(0,0,0,0)); sh.putalpha(alpha.filter(ImageFilter.GaussianBlur(10)).point(lambda a:int(a*0.45)))
