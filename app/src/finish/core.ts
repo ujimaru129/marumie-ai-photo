@@ -311,29 +311,47 @@ export function backdropKey(img: SkImage, cm: ClassMap | null) {
   const w = img.width();
   const h = img.height();
   const px = pixels(img);
-  // 背景の色: 上の両隅の平均
-  const bg = [0, 0, 0];
-  let n = 0;
-  for (const x0 of [0, w - 40]) for (let y = 0; y < 40; y++) for (let x = x0; x < x0 + 40; x++) {
-    const i = (y * w + x) * 4;
-    bg[0] += px[i]; bg[1] += px[i + 1]; bg[2] += px[i + 2]; n++;
-  }
-  for (let c = 0; c < 3; c++) bg[c] /= n;
-  const T = 28;
+  // 背景の色は行ごとに、その行の左右の端（各 5%）の平均から取り、間はなめらかにつなぐ（背景にむらや周辺の暗さがあっても見分けられる）
+  const edge = Math.max(8, Math.floor(w * 0.05));
+  const rowBg: Float32Array[] = [];
+  const bgOf = (y: number) => {
+    let r = rowBg[y];
+    if (!r) {
+      const L = [0, 0, 0], R = [0, 0, 0];
+      for (let x = 0; x < edge; x++) {
+        const a = (y * w + x) * 4, b = (y * w + (w - 1 - x)) * 4;
+        for (let c = 0; c < 3; c++) { L[c] += px[a + c]; R[c] += px[b + c]; }
+      }
+      r = new Float32Array([L[0] / edge, L[1] / edge, L[2] / edge, R[0] / edge, R[1] / edge, R[2] / edge]);
+      rowBg[y] = r;
+    }
+    return r;
+  };
+  const T = 26;
   const isPerson = (x: number, y: number) => {
+    const b = bgOf(y);
+    const k = x / (w - 1);
     const i = (y * w + x) * 4;
-    return Math.max(Math.abs(px[i] - bg[0]), Math.abs(px[i + 1] - bg[1]), Math.abs(px[i + 2] - bg[2])) > T;
+    let d = 0;
+    for (let c = 0; c < 3; c++) d = Math.max(d, Math.abs(px[i + c] - (b[c] * (1 - k) + b[c + 3] * k)));
+    return d > T;
+  };
+  // 分類で人物と分かったところ（髪・顔・体・服）: 色で見分けにくいところの保険
+  const m = cm ? mapper(cm, w, h) : null;
+  const inCm = (x: number, y: number) => {
+    if (!cm || !m) return false;
+    const u = Math.floor(x * m.scale + m.dx), v = Math.floor(y * m.scale + m.dy);
+    return u >= 0 && v >= 0 && u < cm.size && v < cm.size && cm.classMap[v * cm.size + u] > 0;
   };
   // 人物の左右の中心: 分類があればその重心、なければ写真の真ん中。そこから左右 32% の範囲だけを見る（端の影などを拾わない）
   let cx = w / 2;
-  if (cm) {
-    const m = mapper(cm, w, h);
+  if (cm && m) {
     let sum = 0, cnt = 0;
     for (let v = 0; v < cm.size; v++) for (let u = 0; u < cm.size; u++) if (cm.classMap[v * cm.size + u] > 0) { sum += u; cnt++; }
     if (cnt > 50) cx = m.x(sum / cnt);
   }
-  const xa = Math.max(0, Math.floor(cx - w * 0.32));
-  const xb = Math.min(w - 1, Math.ceil(cx + w * 0.32));
+  const xa = Math.max(edge, Math.floor(cx - w * 0.32));
+  const xb = Math.min(w - 1 - edge, Math.ceil(cx + w * 0.32));
   let top: number | null = null;
   for (let y = 0; y < h * 0.6 && top === null; y++) {
     let c = 0;
@@ -342,31 +360,27 @@ export function backdropKey(img: SkImage, cm: ClassMap | null) {
   }
   const span = (y: number): [number, number] | null => {
     let l = -1, r = -1;
-    for (let x = xa; x <= xb; x++) if (isPerson(x, y)) { if (l < 0) l = x; r = x; }
+    for (let x = xa; x <= xb; x++) if (isPerson(x, y) || inCm(x, y)) { if (l < 0) l = x; r = x; }
     return l < 0 ? null : [l, r];
   };
   const cut = (Sk: S, y0: number, y1: number): SkImage | null => {
     const bh = y1 - y0;
-    // 背景が無地でない（行のほとんどが人物に見える）ときは、切り抜かない（題字を消してしまわないため）
-    let wide = 0;
-    const spans: ([number, number] | null)[] = [];
-    for (let y = y0; y < y1; y++) {
-      const sp = span(y);
-      spans.push(sp);
-      if (sp && sp[1] - sp[0] > w * 0.55) wide++;
-    }
-    if (wide > bh * 0.3) return null;
     const out = new Uint8Array(w * bh * 4);
     for (let k = 0; k < bh; k++) {
-      const sp = spans[k];
+      const y = y0 + k;
+      let sp = span(y);
+      // 行のほとんどが人物に見える（見分けに失敗した）行は、分類で人物と分かったところだけを使う
+      const onlyCm = !!sp && sp[1] - sp[0] > w * 0.55;
+      if (onlyCm) sp = [xa, xb];
       if (!sp) continue;
       const [l, r] = sp;
       for (let x = l; x <= r; x++) {
-        const i = ((y0 + k) * w + x) * 4;
+        if (onlyCm && !inCm(x, y)) continue;
+        const i = (y * w + x) * 4;
         const o = (k * w + x) * 4;
         out[o] = px[i]; out[o + 1] = px[i + 1]; out[o + 2] = px[i + 2];
         // 両端の 2 画素は半透明にして、縁をなめらかに
-        out[o + 3] = x - l < 2 || r - x < 2 ? 128 : 255;
+        out[o + 3] = !onlyCm && (x - l < 2 || r - x < 2) ? 128 : 255;
       }
     }
     return Sk.Image.MakeImage({ width: w, height: bh, colorType: COLOR_RGBA8888, alphaType: ALPHA_UNPREMUL }, Sk.Data.fromBytes(out), w * 4);
