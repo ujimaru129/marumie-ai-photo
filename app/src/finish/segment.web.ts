@@ -3,6 +3,6 @@ import type { SkImage } from '@shopify/react-native-skia';
 
 import type { ClassMap } from './core';
 
-export async function segment(_img: SkImage): Promise<ClassMap | null> {
+export async function segment(_img: SkImage, _fit: 'cover' | 'contain' = 'cover'): Promise<ClassMap | null> {
   return null;
 }

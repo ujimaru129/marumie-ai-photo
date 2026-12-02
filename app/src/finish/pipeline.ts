@@ -5,7 +5,7 @@ import { Asset } from 'expo-asset';
 import type { Style } from '@/lib/api';
 import { storeResult } from '@/lib/files';
 
-import { applyLook, boothLogo, coverCompose, coverCrop, coverVariant, crop, FORMAT_JPEG } from './core';
+import { applyLook, boothLogo, coverCompose, coverCrop, coverVariant, crop, FORMAT_JPEG, mastheadCompose } from './core';
 import { finishOf } from './settings';
 import { segment } from './segment';
 
@@ -15,6 +15,8 @@ const ASSETS = {
   lockupInk: require('@/assets/brand/booth-lockup-ink.png'),
   lockupPaper: require('@/assets/brand/booth-lockup-paper.png'),
   wordmarkInk: require('@/assets/brand/wordmark-ink.png'),
+  masthead: require('@/assets/brand/masthead-ink.png'),
+  modeFrame: require('@/assets/brand/mode-frame.png'),
   wordmarkPaper: require('@/assets/brand/wordmark-paper.png'),
 };
 const LOCKUP_WORDMARK_SHARE = 1200 / 1722; // ロゴ画像の中でワードマークが占める横幅の割合
@@ -58,6 +60,10 @@ export async function finishPhoto(uri: string, style: Style, options: Record<str
     const cm2 = cm ? await segment(img).catch(() => null) : null;
     const v = coverVariant(img);
     img = coverCompose(Skia, img, await asset(v === 'ink' ? ASSETS.wordmarkInk : ASSETS.wordmarkPaper), cm2);
+  } else if (style.post === 'masthead') {
+    // モード誌: 題字はいつも人物の後ろ（AI には題字なしで作らせ、ここで置く）
+    const cm = await segment(img, 'contain').catch(() => null);
+    img = mastheadCompose(Skia, img, await asset(ASSETS.masthead), await asset(ASSETS.modeFrame), cm);
   }
   return storeResult(img.encodeToBytes(FORMAT_JPEG, 95), `${name}.jpg`);
 }

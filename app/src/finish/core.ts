@@ -161,11 +161,12 @@ export function boothLogo(Sk: S, img: SkImage, lockups: { ink: SkImage; paper: S
 // ---- 3. 雑誌の表紙 ----
 
 /** 人物の部位の分類（selfie_multiclass、256×256）。写真を cover で 256×256 に縮めたときの座標 */
-export type ClassMap = { classMap: Uint8Array; size: number };
+// fit: 'cover' = 写真の中央を正方形に切って入れた（既定）/ 'contain' = 写真全体を縮めて入れた（縦長の写真でも頭が切れない）
+export type ClassMap = { classMap: Uint8Array; size: number; fit?: 'cover' | 'contain' };
 
 /** ClassMap の座標 → 写真の座標への変換（cover で縮めた逆） */
 function mapper(cm: ClassMap, w: number, h: number) {
-  const scale = Math.max(cm.size / w, cm.size / h);
+  const scale = cm.fit === 'contain' ? Math.min(cm.size / w, cm.size / h) : Math.max(cm.size / w, cm.size / h);
   const dx = (cm.size - w * scale) / 2;
   const dy = (cm.size - h * scale) / 2;
   return { scale, dx, dy, x: (u: number) => (u + 0.5 - dx) / scale, y: (v: number) => (v + 0.5 - dy) / scale };
@@ -224,14 +225,96 @@ export function coverVariant(img: SkImage): 'ink' | 'paper' {
 
 /** 背景 → 題字 → 人物 の順に重ねる（人物の頭が題字の一部を隠す）。cm がなければ題字を上にのせるだけ */
 export function coverCompose(Sk: S, img: SkImage, wordmark: SkImage, cm: ClassMap | null): SkImage {
+  return behindPerson(Sk, img, wordmark, { width: 0.94, top: img.height() * 0.025 }, cm);
+}
+
+/**
+ * 人物の頭のてっぺんの、写真での高さ。見つからなければ null。
+ * 顔（顔の肌）の一番上から上へ、顔の幅の範囲に髪か顔が続いている行をたどる（離れた所の小さな誤検出を拾わない）
+ */
+export function headTop(cm: ClassMap, w: number, h: number): number | null {
+  const m = mapper(cm, w, h);
+  const S = cm.size;
+  let fy0 = Infinity, fx0 = Infinity, fx1 = -Infinity;
+  for (let v = 0; v < S; v++) for (let u = 0; u < S; u++) {
+    if (cm.classMap[v * S + u] === 3) { fy0 = Math.min(fy0, v); fx0 = Math.min(fx0, u); fx1 = Math.max(fx1, u); }
+  }
+  if (fy0 === Infinity) return null;
+  const pad = (fx1 - fx0) * 0.5;
+  const u0 = Math.max(0, Math.floor(fx0 - pad)), u1 = Math.min(S - 1, Math.ceil(fx1 + pad));
+  let top = fy0;
+  for (let v = fy0 - 1; v >= 0; v--) {
+    let n = 0;
+    for (let u = u0; u <= u1; u++) { const c = cm.classMap[v * S + u]; if (c === 1 || c === 3) n++; }
+    if (n < 2) break;
+    top = v;
+  }
+  return m.y(top);
+}
+
+/** モード誌の型（いつも同じ並び）: 出来上がりの大きさ、頭のてっぺんの高さ、題字の幅 */
+export const MODE = { w: 1344, h: 1792, head: 0.13, mastheadWidth: 0.92, overlap: 0.4 } as const;
+
+/**
+ * モード誌の表紙を組む（AI には背景と人物だけの写真を作らせ、ここで毎回同じ型に並べる）:
+ * 1. 写真を横幅に合わせ、頭のてっぺんがいつも上から 13% に来るよう上下にずらす（足りない上は写真の上の端を伸ばして埋める）
+ * 2. 題字 MARUMIE を、文字の下 4 割に頭が入る高さに置く
+ * 3. 人物だけをもう一度上に重ねる（題字は必ず人物の後ろ）
+ * 4. 枠（トンボ・赤い線・号数・バーコード）をいちばん上にのせる
+ * cm は写真全体を見た分類マップ（segment(img, 'contain')）。無ければ題字を上にのせるだけ
+ */
+export function mastheadCompose(Sk: S, img: SkImage, masthead: SkImage, frame: SkImage, cm: ClassMap | null): SkImage {
+  const { w: W, h: H } = MODE;
+  const sc = W / img.width();
+  const head = cm ? headTop(cm, img.width(), img.height()) : null;
+  const dy = head === null ? 0 : MODE.head * H - head * sc;
+  const s = surface(Sk, W, H);
+  const cv = s.getCanvas();
+  // 写真を下にずらして上が空くときは、写真のいちばん上の行を上へ引き伸ばして埋める（背景と同じ色・明るさのまま）
+  if (dy > 0) cv.drawImageRectOptions(img, Sk.XYWHRect(0, 0, img.width(), 2), Sk.XYWHRect(0, 0, W, dy + 2), FILTER_LINEAR, MIPMAP_NONE, null);
+  const place = (cvs: typeof cv) => { cvs.translate(0, dy); cvs.scale(sc, sc); };
+  cv.save(); place(cv); cv.drawImage(img, 0, 0); cv.restore();
+  const mw = W * MODE.mastheadWidth;
+  const mh = (mw * masthead.height()) / masthead.width();
+  const top = Math.max(MODE.head * H - mh * (1 - MODE.overlap), H * 0.02);
+  cv.drawImageRectOptions(masthead, Sk.XYWHRect(0, 0, masthead.width(), masthead.height()), Sk.XYWHRect((W - mw) / 2, top, mw, mh), FILTER_LINEAR, MIPMAP_NONE, null);
+  if (cm) {
+    const mask = maskImage(Sk, cm);
+    if (mask) {
+      const m = mapper(cm, img.width(), img.height());
+      cv.saveLayer();
+      cv.save(); place(cv); cv.drawImage(img, 0, 0); cv.restore();
+      const p = Sk.Paint();
+      p.setBlendMode(BLEND_DST_IN);
+      p.setImageFilter(Sk.ImageFilter.MakeBlur(1.5, 1.5, TILE_CLAMP, null));
+      cv.save(); place(cv);
+      cv.drawImageRectOptions(mask, Sk.XYWHRect(0, 0, cm.size, cm.size), Sk.XYWHRect(-m.dx / m.scale, -m.dy / m.scale, cm.size / m.scale, cm.size / m.scale), FILTER_LINEAR, MIPMAP_NONE, p);
+      cv.restore();
+      cv.restore();
+    }
+  }
+  cv.drawImageRectOptions(frame, Sk.XYWHRect(0, 0, frame.width(), frame.height()), Sk.XYWHRect(0, 0, W, H), FILTER_LINEAR, MIPMAP_NONE, null);
+  return snapshot(s);
+}
+
+/** 分類マップから、人物のところだけ不透明なマスク画像（256×256）を作る */
+function maskImage(Sk: S, cm: ClassMap): SkImage | null {
+  const n = cm.size * cm.size;
+  const rgba = new Uint8Array(n * 4);
+  for (let i = 0; i < n; i++) rgba[i * 4 + 3] = cm.classMap[i] > 0 ? 255 : 0;
+  return Sk.Image.MakeImage({ width: cm.size, height: cm.size, colorType: COLOR_RGBA8888, alphaType: ALPHA_UNPREMUL }, Sk.Data.fromBytes(rgba), cm.size * 4);
+}
+
+/** 写真の上に絵（題字）を置き、人物だけをもう一度上に重ねる */
+function behindPerson(Sk: S, img: SkImage, art: SkImage, at: { width: number; top: number }, cm: ClassMap | null): SkImage {
   const w = img.width();
   const h = img.height();
   const s = surface(Sk, w, h);
   const cv = s.getCanvas();
   cv.drawImage(img, 0, 0);
-  const ww = w * 0.94;
-  const wh = (ww * wordmark.height()) / wordmark.width();
-  cv.drawImageRectOptions(wordmark, Sk.XYWHRect(0, 0, wordmark.width(), wordmark.height()), Sk.XYWHRect((w - ww) / 2, h * 0.025, ww, wh), FILTER_LINEAR, MIPMAP_NONE, null);
+  const ww = w * at.width;
+  const wh = (ww * art.height()) / art.width();
+  cv.drawImageRectOptions(art, Sk.XYWHRect(0, 0, art.width(), art.height()), Sk.XYWHRect((w - ww) / 2, at.top, ww, wh), FILTER_LINEAR, MIPMAP_NONE, null);
   if (cm) {
     // 人物のマスク（256×256 のアルファ画像）を写真の大きさに広げ、人物だけをもう一度上に重ねる
     const n = cm.size * cm.size;

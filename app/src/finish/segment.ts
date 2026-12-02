@@ -8,15 +8,17 @@ import type { ClassMap } from './core';
 const SIZE = 256;
 let model: Promise<TensorflowModel> | null = null;
 
-export async function segment(img: SkImage): Promise<ClassMap | null> {
+export async function segment(img: SkImage, fit: 'cover' | 'contain' = 'cover'): Promise<ClassMap | null> {
   // eslint-disable-next-line @typescript-eslint/no-require-imports
   model ??= loadTensorflowModel(require('@/assets/models/selfie_multiclass_256x256.tflite'), []);
   const m = await model;
   const w = img.width();
   const h = img.height();
-  const scale = Math.max(SIZE / w, SIZE / h);
+  const scale = fit === 'contain' ? Math.min(SIZE / w, SIZE / h) : Math.max(SIZE / w, SIZE / h);
   const surface = Skia.Surface.Make(SIZE, SIZE);
   if (!surface) return null;
+  // contain のときの余白は中間の灰色（人物と間違えにくい）
+  if (fit === 'contain') surface.getCanvas().clear(Skia.Color('#808080'));
   surface.getCanvas().drawImageRect(img, Skia.XYWHRect(0, 0, w, h), Skia.XYWHRect((SIZE - w * scale) / 2, (SIZE - h * scale) / 2, w * scale, h * scale), Skia.Paint());
   surface.flush();
   const px = surface.makeImageSnapshot().readPixels(0, 0, { width: SIZE, height: SIZE, colorType: ColorType.RGBA_8888, alphaType: AlphaType.Unpremul }) as Uint8Array | null;
@@ -35,5 +37,5 @@ export async function segment(img: SkImage): Promise<ClassMap | null> {
     for (let c = 1; c < 6; c++) if (out[i * 6 + c] > out[i * 6 + best]) best = c;
     classMap[i] = best;
   }
-  return { classMap, size: SIZE };
+  return { classMap, size: SIZE, fit };
 }
