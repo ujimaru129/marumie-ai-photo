@@ -14,7 +14,7 @@
     "golden_hour": "night",
     "day_flash": "day",
     "korean_studio": null,
-    "cafe_window": "day",
+    "cafe_window": null,
     "photobooth": "day",
     "magazine_cover": "day",
     "tokyo_crossing": "day",
@@ -30,10 +30,7 @@
       "lut": "night",
       "strength": 0.8
     },
-    "sakura": {
-      "lut": "day",
-      "grain": 0.2
-    },
+    "sakura": null,
     "korean_booth": null,
     "korean_booth_black": null,
     "pro_camera_c": null,
