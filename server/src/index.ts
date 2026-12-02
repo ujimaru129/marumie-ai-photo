@@ -96,9 +96,11 @@ export function fillDate(text: string, raw: unknown): string {
 }
 
 /** アプリに返すスタイルの一覧（指示文は入れない） */
-function publicStyles() {
+function publicStyles(versions: Record<string, string> = {}) {
   return STYLES.map((s: any) => {
-    const out: any = { id: s.id, kind: s.kind, name: s.name, desc: s.desc, post: s.post, mirror: s.mirror, season: s.season, sample: `/v1/samples/${s.id}` };
+    // 見本の URL に版（R2 の etag の頭）を付ける: 見本を差し替えると URL が変わり、アプリに古い画像が残らない
+    const v = versions[s.id];
+    const out: any = { id: s.id, kind: s.kind, name: s.name, desc: s.desc, post: s.post, mirror: s.mirror, season: s.season, sample: `/v1/samples/${s.id}${v ? `?v=${v}` : ""}` };
     if (s.options) {
       out.options = {};
       for (const [k, o] of Object.entries<any>(s.options)) {
@@ -182,7 +184,14 @@ async function handle(req: Request, env: Env, ctx: ExecutionContext): Promise<Re
   }
 
   if (req.method === "GET" && p === "/v1/styles") {
-    return json({ styles: publicStyles() }, 200);
+    const versions: Record<string, string> = {};
+    try {
+      const list = await env.RESULTS.list({ prefix: "samples/" });
+      for (const o of list.objects) versions[o.key.slice(8).replace(/\.jpg$/, "")] = o.etag.slice(0, 8);
+    } catch {
+      // 見本の版が取れなくても一覧は返す
+    }
+    return json({ styles: publicStyles(versions) }, 200);
   }
 
   const device = await auth(req, env);
