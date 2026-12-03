@@ -11,12 +11,12 @@ import { FORMAT_JPEG, headTop, mastheadCompose, type ClassMap } from '../src/fin
 async function main() {
   await LoadSkiaWeb();
   const { Skia } = getSkiaExports();
-  const [imgPath, cmPath, out] = process.argv.slice(2);
+  const [imgPath, cmPath, out, shot] = process.argv.slice(2);
   const load = (p: string) => Skia.Image.MakeImageFromEncoded(Skia.Data.fromBytes(new Uint8Array(fs.readFileSync(p))))!;
   const img = load(imgPath);
   const cm: ClassMap = { classMap: new Uint8Array(fs.readFileSync(cmPath)), size: 256, fit: 'contain' };
   const brand = (n: string) => load(path.join(__dirname, '..', 'assets', 'brand', n));
-  const res = mastheadCompose(Skia, img, brand('masthead-ink.png'), brand('mode-frame.png'), cm);
+  const res = mastheadCompose(Skia, img, brand('masthead-ink.png'), brand('mode-frame.png'), cm, shot === 'bust' ? 'bust' : 'thigh');
   fs.writeFileSync(out, res.encodeToBytes(FORMAT_JPEG, 92));
   const top = headTop(cm, img.width(), img.height());
   console.log(`head top ${top === null ? '-' : ((top / img.height()) * 100).toFixed(1) + '%'} size ${res.width()}x${res.height()}`);

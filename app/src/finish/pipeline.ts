@@ -66,7 +66,7 @@ export async function finishPhoto(uri: string, style: Style, options: Record<str
   } else if (style.post === 'masthead') {
     // モード誌: 題字はいつも人物の後ろ（AI には題字なしで作らせ、ここで置く）
     const cm = await segment(img, 'contain').catch(() => null);
-    img = mastheadCompose(Skia, img, await asset(ASSETS.masthead), await asset(ASSETS.modeFrame), cm);
+    img = mastheadCompose(Skia, img, await asset(ASSETS.masthead), await asset(ASSETS.modeFrame), cm, options.shot === 'bust' ? 'bust' : 'thigh');
   } else if (style.post === 'plate') {
     // ロック誌: 決まった台紙に人物だけを切り抜いて置く（いつも同じ型）
     const cm = await segment(img, 'contain').catch(() => null);
