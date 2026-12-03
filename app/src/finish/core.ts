@@ -358,29 +358,78 @@ export function backdropKey(img: SkImage, cm: ClassMap | null) {
     for (let x = xa; x <= xb; x += 2) if (isPerson(x, y)) c++;
     if (c >= 6) top = y;
   }
-  const span = (y: number): [number, number] | null => {
-    let l = -1, r = -1;
-    for (let x = xa; x <= xb; x++) if (isPerson(x, y) || inCm(x, y)) { if (l < 0) l = x; r = x; }
-    return l < 0 ? null : [l, r];
+  const diff = (x: number, y: number) => {
+    const b = bgOf(y);
+    const k = x / (w - 1);
+    const i = (y * w + x) * 4;
+    let d = 0;
+    for (let c = 0; c < 3; c++) d = Math.max(d, Math.abs(px[i + c] - (b[c] * (1 - k) + b[c + 3] * k)));
+    return d;
   };
+  /**
+   * 切り抜き: 画素ごとに「背景の色との違い」で透け具合を決める（髪の毛先までなめらか。行ごとに塗りつぶさないので、髪と頭の間のすき間は背景のまま）。
+   * 背景とほとんど同じ色の肌（光の当たったおでこなど）で開く小さな穴は、周りが人物なら埋める
+   */
   const cut = (Sk: S, y0: number, y1: number): SkImage | null => {
     const bh = y1 - y0;
+    const a = new Float32Array(w * bh);
+    for (let k = 0; k < bh; k++) {
+      const y = y0 + k;
+      let on = 0;
+      for (let x = 0; x < w; x++) {
+        const v = Math.min(Math.max((diff(x, y) - 4) / 12, 0), 1);
+        a[k * w + x] = v;
+        if (x >= xa && x <= xb && v > 0.5) on++;
+      }
+      // 行のほとんどが人物に見える（背景が無地でなく見分けに失敗した）行は、分類で人物と分かったところだけを使う
+      if (on > (xb - xa) * 0.8) for (let x = 0; x < w; x++) a[k * w + x] = inCm(x, y) ? 1 : 0;
+    }
+    // 4 分の 1 の大きさで「人物」を2値にし、小さなすき間を閉じてから、外とつながっていない穴を埋める
+    const q = 4;
+    const qw = Math.ceil(w / q), qh = Math.ceil(bh / q);
+    let B = new Uint8Array(qw * qh);
+    for (let k = 0; k < bh; k++) for (let x = 0; x < w; x++) if (a[k * w + x] > 0.5) B[Math.floor(k / q) * qw + Math.floor(x / q)] = 1;
+    const morph = (src: Uint8Array, grow: boolean) => {
+      const o = new Uint8Array(qw * qh);
+      for (let v = 0; v < qh; v++) for (let u = 0; u < qw; u++) {
+        let hit = !grow;
+        for (let dv = -2; dv <= 2 && hit !== grow; dv++) for (let du = -2; du <= 2; du++) {
+          const uu = u + du, vv = v + dv;
+          const s = uu >= 0 && vv >= 0 && uu < qw && vv < qh ? src[vv * qw + uu] : 0;
+          if (grow ? s : !s) { hit = grow; break; }
+        }
+        o[v * qw + u] = hit ? 1 : 0;
+      }
+      return o;
+    };
+    B = morph(morph(B, true), false);
+    // 縁から背景をたどり、たどり着けなかった背景（＝人物に囲まれた穴）を人物にする
+    const seen = new Uint8Array(qw * qh);
+    const stack: number[] = [];
+    const push = (u: number, v: number) => { const i = v * qw + u; if (!B[i] && !seen[i]) { seen[i] = 1; stack.push(i); } };
+    for (let u = 0; u < qw; u++) { push(u, 0); push(u, qh - 1); }
+    for (let v = 0; v < qh; v++) { push(0, v); push(qw - 1, v); }
+    while (stack.length) {
+      const i = stack.pop()!;
+      const u = i % qw, v = (i - u) / qw;
+      if (u > 0) push(u - 1, v);
+      if (u < qw - 1) push(u + 1, v);
+      if (v > 0) push(u, v - 1);
+      if (v < qh - 1) push(u, v + 1);
+    }
     const out = new Uint8Array(w * bh * 4);
     for (let k = 0; k < bh; k++) {
       const y = y0 + k;
-      let sp = span(y);
-      // 行のほとんどが人物に見える（見分けに失敗した）行は、分類で人物と分かったところだけを使う
-      const onlyCm = !!sp && sp[1] - sp[0] > w * 0.55;
-      if (onlyCm) sp = [xa, xb];
-      if (!sp) continue;
-      const [l, r] = sp;
-      for (let x = l; x <= r; x++) {
-        if (onlyCm && !inCm(x, y)) continue;
+      for (let x = 0; x < w; x++) {
+        const qi = Math.floor(k / q) * qw + Math.floor(x / q);
+        // 人物に囲まれた穴だけを不透明に。それ以外は画素ごとの透け具合のまま（縁がなめらか）
+        const hole = !B[qi] && !seen[qi];
+        const v = hole ? 1 : a[k * w + x];
+        if (v <= 0) continue;
         const i = (y * w + x) * 4;
         const o = (k * w + x) * 4;
         out[o] = px[i]; out[o + 1] = px[i + 1]; out[o + 2] = px[i + 2];
-        // 両端の 2 画素は半透明にして、縁をなめらかに
-        out[o + 3] = !onlyCm && (x - l < 2 || r - x < 2) ? 128 : 255;
+        out[o + 3] = Math.round(v * 255);
       }
     }
     return Sk.Image.MakeImage({ width: w, height: bh, colorType: COLOR_RGBA8888, alphaType: ALPHA_UNPREMUL }, Sk.Data.fromBytes(out), w * 4);
