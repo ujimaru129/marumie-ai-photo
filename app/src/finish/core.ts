@@ -253,7 +253,7 @@ export function headTop(cm: ClassMap, w: number, h: number): number | null {
 }
 
 /** モード誌の型（いつも同じ並び）: 出来上がりの大きさ、頭のてっぺんの高さ、題字の幅 */
-export const MODE = { w: 1344, h: 1792, head: 0.16, mastheadWidth: 0.92, overlap: 0.2 } as const;
+export const MODE = { w: 1344, h: 1792, head: 0.16, foot: 0.955, mastheadWidth: 0.92, overlap: 0.2 } as const;
 
 /**
  * モード誌の表紙を組む（AI には背景と人物だけの写真を作らせ、ここで毎回同じ型に並べる）:
@@ -271,8 +271,10 @@ export function mastheadCompose(Sk: S, img: SkImage, masthead: SkImage, frame: S
   // 部位の分類（cm）は白黒の写真で顔を見落とすことがあるため、位置合わせと切り抜きには使わない（人物の左右の中心だけに使う）
   const key = backdropKey(img, cm);
   const head = key.top ?? (cm ? headTop(cm, iw, ih) : null);
-  // 縦長の写真は高さに合わせて縮め（全身が入る）、空いた左右は写真の端を伸ばして埋める
-  const sc = Math.min(W / iw, H / ih);
+  // 大きさ: 頭のてっぺんから足先までが、決まった高さ（16%〜95.5%）に収まるようにする（足まで見せる）。
+  // 足が見つからないときは写真全体が入る大きさ。空いた左右・上下は写真の端を伸ばして埋める（背景は無地）
+  const fit = Math.min(W / iw, H / ih);
+  const sc = head !== null && key.bottom !== null && key.bottom - head > ih * 0.3 ? Math.min(((MODE.foot - MODE.head) * H) / (key.bottom - head), fit * 1.15) : fit;
   const dx = (W - iw * sc) / 2;
   const dy = head === null ? 0 : MODE.head * H - head * sc;
   const s = surface(Sk, W, H);
@@ -281,7 +283,8 @@ export function mastheadCompose(Sk: S, img: SkImage, masthead: SkImage, frame: S
   if (dy > 0) cv.drawImageRectOptions(img, Sk.XYWHRect(0, 0, iw, 2), Sk.XYWHRect(0, 0, W, dy + 2), FILTER_LINEAR, MIPMAP_NONE, null);
   // 上にずらして下が空くときは、いちばん下の行を下へ伸ばす
   const end = dy + ih * sc;
-  if (end < H) cv.drawImageRectOptions(img, Sk.XYWHRect(0, ih - 2, iw, 2), Sk.XYWHRect(dx, end - 2, iw * sc, H - end + 2), FILTER_LINEAR, MIPMAP_NONE, null);
+  // 左右の余白の下も含めて、横いっぱいに埋める（隅に黒いすき間を残さない）
+  if (end < H) cv.drawImageRectOptions(img, Sk.XYWHRect(0, ih - 2, iw, 2), Sk.XYWHRect(Math.min(dx, 0), end - 2, Math.max(W, iw * sc), H - end + 2), FILTER_LINEAR, MIPMAP_NONE, null);
   if (dx > 0) {
     cv.drawImageRectOptions(img, Sk.XYWHRect(0, 0, 2, ih), Sk.XYWHRect(0, dy, dx + 2, ih * sc), FILTER_LINEAR, MIPMAP_NONE, null);
     cv.drawImageRectOptions(img, Sk.XYWHRect(iw - 2, 0, 2, ih), Sk.XYWHRect(W - dx - 2, dy, dx + 2, ih * sc), FILTER_LINEAR, MIPMAP_NONE, null);
@@ -376,6 +379,18 @@ export function backdropKey(img: SkImage, cm: ClassMap | null) {
     let c = 0;
     for (let x = xa; x <= xb; x += 2) if (isPerson(x, y)) c++;
     if (c >= 6) top = y;
+  }
+  // 足先（人物のいちばん下の行）。床の影を拾わないよう、背景との違いが大きい画素だけを数える
+  let bottom: number | null = null;
+  for (let y = h - 1; y > h * 0.4 && bottom === null; y--) {
+    let c = 0;
+    for (let x = xa; x <= xb; x += 2) {
+      const b = bgOf(y), k = x / (w - 1), i = (y * w + x) * 4;
+      let d = 0;
+      for (let ch = 0; ch < 3; ch++) d = Math.max(d, Math.abs(px[i + ch] - (b[ch] * (1 - k) + b[ch + 3] * k)));
+      if (d > 60) c++;
+    }
+    if (c >= 4) bottom = y;
   }
   const diff = (x: number, y: number) => {
     const b = bgOf(y);
@@ -500,7 +515,7 @@ export function backdropKey(img: SkImage, cm: ClassMap | null) {
     }
     return Sk.Image.MakeImage({ width: w, height: bh, colorType: COLOR_RGBA8888, alphaType: ALPHA_UNPREMUL }, Sk.Data.fromBytes(out), w * 4);
   };
-  return { top, cut };
+  return { top, bottom, cut };
 }
 
 /** Y2K 誌の型: 拡大率（枠いっぱいに対して）・顔の上端・顔の中心の横位置（出来上がりに対する割合） */
