@@ -253,7 +253,7 @@ export function headTop(cm: ClassMap, w: number, h: number): number | null {
 }
 
 /** モード誌の型（いつも同じ並び）: 出来上がりの大きさ、頭のてっぺんの高さ、題字の幅 */
-export const MODE = { w: 1344, h: 1792, head: 0.16, foot: 0.955, mastheadWidth: 0.92, overlap: 0.2 } as const;
+export const MODE = { w: 1344, h: 1792, head: 0.16, foot: 1.33, mastheadWidth: 0.92, overlap: 0.2 } as const;
 
 /**
  * モード誌の表紙を組む（AI には背景と人物だけの写真を作らせ、ここで毎回同じ型に並べる）:
@@ -271,10 +271,10 @@ export function mastheadCompose(Sk: S, img: SkImage, masthead: SkImage, frame: S
   // 部位の分類（cm）は白黒の写真で顔を見落とすことがあるため、位置合わせと切り抜きには使わない（人物の左右の中心だけに使う）
   const key = backdropKey(img, cm);
   const head = key.top ?? (cm ? headTop(cm, iw, ih) : null);
-  // 大きさ: 頭のてっぺんから足先までが、決まった高さ（16%〜95.5%）に収まるようにする（足まで見せる）。
+  // 大きさ: 頭のてっぺんを 16%、足先を枠の下（133% の位置）に置く大きさにそろえる。こうすると膝の少し上で切れて、太ももまで見える。
   // 足が見つからないときは写真全体が入る大きさ。空いた左右・上下は写真の端を伸ばして埋める（背景は無地）
   const fit = Math.min(W / iw, H / ih);
-  const sc = head !== null && key.bottom !== null && key.bottom - head > ih * 0.3 ? Math.min(((MODE.foot - MODE.head) * H) / (key.bottom - head), fit * 1.15) : fit;
+  const sc = head !== null && key.bottom !== null && key.bottom - head > ih * 0.3 ? Math.min(((MODE.foot - MODE.head) * H) / (key.bottom - head), fit * 1.6) : fit;
   const dx = (W - iw * sc) / 2;
   const dy = head === null ? 0 : MODE.head * H - head * sc;
   const s = surface(Sk, W, H);
