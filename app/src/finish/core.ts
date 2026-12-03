@@ -253,12 +253,12 @@ export function headTop(cm: ClassMap, w: number, h: number): number | null {
 }
 
 /** モード誌の型（いつも同じ並び）: 出来上がりの大きさ、頭のてっぺんの高さ、題字の幅 */
-export const MODE = { w: 1344, h: 1792, head: 0.115, mastheadWidth: 0.92, overlap: 0.6 } as const;
+export const MODE = { w: 1344, h: 1792, head: 0.16, mastheadWidth: 0.92, overlap: 0.2 } as const;
 
 /**
  * モード誌の表紙を組む（AI には背景と人物だけの写真を作らせ、ここで毎回同じ型に並べる）:
  * 1. 写真を枠に収まる大きさにし、頭のてっぺんがいつも上から 11.5% に来るよう上下にずらす（足りない上は写真の上の端を伸ばして埋める）
- * 2. 題字 MARUMIE を、文字の下 6 割に頭が入る高さに置く
+ * 2. 題字 MARUMIE を、文字の下 2 割にだけ頭が入る高さに置く（重なりを小さくして、切り抜きの縁を目立たせない）
  * 3. 人物だけをもう一度上に重ねる（題字は必ず人物の後ろ）
  * 4. 枠（トンボ・赤い線・号数・バーコード）をいちばん上にのせる
  * cm は写真全体を見た分類マップ（segment(img, 'contain')）。無ければ題字を上にのせるだけ
@@ -436,15 +436,52 @@ export function backdropKey(img: SkImage, cm: ClassMap | null) {
       if (v > 0) push(u, v - 1);
       if (v < qh - 1) push(u, v + 1);
     }
+    // 透け具合を決める（穴と分類の内側は不透明）
+    const A = new Float32Array(w * bh);
+    for (let k = 0; k < bh; k++) {
+      const y = y0 + k;
+      for (let x = 0; x < w; x++) {
+        const qi = Math.floor(k / q) * qw + Math.floor(x / q);
+        A[k * w + x] = (!B[qi] && !seen[qi]) || inCore(x, y) ? 1 : a[k * w + x];
+      }
+    }
+    // 縁をやわらかく: 1 画素内側に縮めてから、半径 3 画素でぼかす（背景の色が残った縁を内側に入れ、輪郭線を出さない）
+    const er = new Float32Array(w * bh);
+    for (let k = 0; k < bh; k++) for (let x = 0; x < w; x++) {
+      let mn = A[k * w + x];
+      if (x > 0) mn = Math.min(mn, A[k * w + x - 1]);
+      if (x < w - 1) mn = Math.min(mn, A[k * w + x + 1]);
+      if (k > 0) mn = Math.min(mn, A[(k - 1) * w + x]);
+      if (k < bh - 1) mn = Math.min(mn, A[(k + 1) * w + x]);
+      er[k * w + x] = mn;
+    }
+    const R = 3;
+    const tmp = new Float32Array(w * bh);
+    for (let k = 0; k < bh; k++) {
+      let s = 0;
+      for (let x = -R; x <= R; x++) s += er[k * w + Math.min(w - 1, Math.max(0, x))];
+      for (let x = 0; x < w; x++) {
+        tmp[k * w + x] = s / (2 * R + 1);
+        s += er[k * w + Math.min(w - 1, x + R + 1)] - er[k * w + Math.max(0, x - R)];
+      }
+    }
+    for (let x = 0; x < w; x++) {
+      let s = 0;
+      for (let k = -R; k <= R; k++) s += tmp[Math.min(bh - 1, Math.max(0, k)) * w + x];
+      for (let k = 0; k < bh; k++) {
+        A[k * w + x] = s / (2 * R + 1);
+        s += tmp[Math.min(bh - 1, k + R + 1) * w + x] - tmp[Math.max(0, k - R) * w + x];
+      }
+    }
     const out = new Uint8Array(w * bh * 4);
     for (let k = 0; k < bh; k++) {
       const y = y0 + k;
       for (let x = 0; x < w; x++) {
         const qi = Math.floor(k / q) * qw + Math.floor(x / q);
         // 人物に囲まれた穴だけを不透明に。それ以外は画素ごとの透け具合のまま（縁がなめらか）
-        const hole = !B[qi] && !seen[qi];
-        const v = hole || inCore(x, y) ? 1 : a[k * w + x];
-        if (v <= 0) continue;
+        void qi;
+        const v = A[k * w + x];
+        if (v <= 0.004) continue;
         const i = (y * w + x) * 4;
         const o = (k * w + x) * 4;
         if (v >= 1) {
