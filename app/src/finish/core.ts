@@ -343,6 +343,25 @@ export function backdropKey(img: SkImage, cm: ClassMap | null) {
     const u = Math.floor(x * m.scale + m.dx), v = Math.floor(y * m.scale + m.dy);
     return u >= 0 && v >= 0 && u < cm.size && v < cm.size && cm.classMap[v * cm.size + u] > 0;
   };
+  // 分類で人物と分かったところを 2 マス内側に縮めた範囲（ここは必ず人物として不透明にする。縁は色の違いで決めるので、粗い分類の段差は出ない）
+  let core: Uint8Array | null = null;
+  if (cm) {
+    const S = cm.size;
+    core = new Uint8Array(S * S);
+    for (let v = 0; v < S; v++) for (let u = 0; u < S; u++) {
+      let all = true;
+      for (let dv = -2; dv <= 2 && all; dv++) for (let du = -2; du <= 2; du++) {
+        const uu = u + du, vv = v + dv;
+        if (uu < 0 || vv < 0 || uu >= S || vv >= S || cm.classMap[vv * S + uu] === 0) { all = false; break; }
+      }
+      core[v * S + u] = all ? 1 : 0;
+    }
+  }
+  const inCore = (x: number, y: number) => {
+    if (!core || !cm || !m) return false;
+    const u = Math.floor(x * m.scale + m.dx), v = Math.floor(y * m.scale + m.dy);
+    return u >= 0 && v >= 0 && u < cm.size && v < cm.size && core[v * cm.size + u] === 1;
+  };
   // 人物の左右の中心: 分類があればその重心、なければ写真の真ん中。そこから左右 32% の範囲だけを見る（端の影などを拾わない）
   let cx = w / 2;
   if (cm && m) {
@@ -424,11 +443,21 @@ export function backdropKey(img: SkImage, cm: ClassMap | null) {
         const qi = Math.floor(k / q) * qw + Math.floor(x / q);
         // 人物に囲まれた穴だけを不透明に。それ以外は画素ごとの透け具合のまま（縁がなめらか）
         const hole = !B[qi] && !seen[qi];
-        const v = hole ? 1 : a[k * w + x];
+        const v = hole || inCore(x, y) ? 1 : a[k * w + x];
         if (v <= 0) continue;
         const i = (y * w + x) * 4;
         const o = (k * w + x) * 4;
-        out[o] = px[i]; out[o + 1] = px[i + 1]; out[o + 2] = px[i + 2];
+        if (v >= 1) {
+          out[o] = px[i]; out[o + 1] = px[i + 1]; out[o + 2] = px[i + 2];
+        } else {
+          // 半透明の縁は、混ざっている背景の色を取り除いた「人物だけの色」にする（題字の上で白い縁取りが出ないように）
+          const b = bgOf(y);
+          const kx = x / (w - 1);
+          for (let c = 0; c < 3; c++) {
+            const bgc = b[c] * (1 - kx) + b[c + 3] * kx;
+            out[o + c] = Math.min(255, Math.max(0, Math.round((px[i + c] - (1 - v) * bgc) / v)));
+          }
+        }
         out[o + 3] = Math.round(v * 255);
       }
     }
