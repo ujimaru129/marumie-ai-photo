@@ -75,9 +75,10 @@ export default function StyleScreen() {
 
           <View style={{ paddingHorizontal: 24, marginTop: 24 }}>
             <Caption>{t.yourPhoto}</Caption>
-            <Glass tint="flat" radius={22} style={s.photo}>
+            {/* 選んだ写真は切り取らずに全体を見せる（縦長の写真で顔が切れないように）。枠の形は写真の縦横比に合わせる（極端な比率は 3:4〜3:2 に収める） */}
+            <Glass tint="flat" radius={22} style={[s.photo, picked?.width && picked?.height ? { aspectRatio: Math.min(Math.max(picked.width / picked.height, 3 / 4), 3 / 2) } : {}]}>
               {picked ? (
-                <Image source={{ uri: picked.uri }} style={StyleSheet.absoluteFill} contentFit="cover" />
+                <Image source={{ uri: picked.uri }} style={StyleSheet.absoluteFill} contentFit="contain" />
               ) : (
                 <Text style={[f(500), { fontSize: 13, color: C.sub }]}>{t.photoHint}</Text>
               )}
