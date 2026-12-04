@@ -3,13 +3,14 @@ import { Image } from 'expo-image';
 import * as ImagePicker from 'expo-image-picker';
 import { router, useLocalSearchParams } from 'expo-router';
 import { useState } from 'react';
-import { Alert, ScrollView, StyleSheet, Text, useWindowDimensions, View } from 'react-native';
+import { Alert, ScrollView, StyleSheet, Text, TextInput, useWindowDimensions, View } from 'react-native';
 import { SafeAreaView, useSafeAreaInsets } from 'react-native-safe-area-context';
 
 import { Ambient } from '@/components/ambient';
 import { Glass } from '@/components/glass';
 import { Button, Caption, Check, depth, Lift, Pill, RoundAction } from '@/components/ui';
 import { C, f, fl } from '@/constants/theme';
+import { cleanTitle, TITLE_MAX } from '@/finish/core';
 import { API_URL } from '@/lib/api';
 import { lang, t } from '@/lib/i18n';
 import { setState, useStore } from '@/lib/store';
@@ -73,6 +74,25 @@ export default function StyleScreen() {
             </View>
           ))}
 
+          {/* 雑誌（モード・Y2K）は表紙のタイトルを自分で入れられる。英数字のみ（題字の字体に日本語がないため） */}
+          {(style.post === 'masthead' || style.post === 'closeup') && (
+            <View style={{ paddingHorizontal: 24, marginTop: 24 }}>
+              <Caption>{t.titleLabel}</Caption>
+              <TextInput
+                value={options.title ?? ''}
+                onChangeText={(v) => setOptions({ ...options, title: cleanTitle(v) })}
+                placeholder="MARUMIE"
+                placeholderTextColor={C.faint}
+                maxLength={TITLE_MAX}
+                autoCapitalize="characters"
+                autoCorrect={false}
+                returnKeyType="done"
+                style={[fl(700), s.titleInput]}
+              />
+              <Text style={[f(500), { fontSize: 11, color: C.sub, marginTop: 8 }]}>{t.titleNote}</Text>
+            </View>
+          )}
+
           <View style={{ paddingHorizontal: 24, marginTop: 24 }}>
             <Caption>{t.yourPhoto}</Caption>
             {/* 選んだ写真は切り取らずに全体を見せる（縦長の写真で顔が切れないように）。枠の形は写真の縦横比に合わせる（極端な比率は 3:4〜3:2 に収める） */}
@@ -108,6 +128,7 @@ export default function StyleScreen() {
 const s = StyleSheet.create({
   bar: { height: 52, paddingHorizontal: 16, justifyContent: 'center', alignItems: 'flex-start' },
   name: { fontSize: 24, lineHeight: 34, letterSpacing: 0.5, color: C.ink, marginTop: 24 },
+  titleInput: { marginTop: 8, height: 48, borderRadius: 16, paddingHorizontal: 16, fontSize: 18, letterSpacing: 2, color: C.ink, backgroundColor: 'rgba(255,255,255,0.07)', borderWidth: StyleSheet.hairlineWidth * 2, borderColor: C.line },
   desc: { fontSize: 13, lineHeight: 19, color: C.sub, marginTop: 8, textAlign: 'center', paddingHorizontal: 40 },
   row: { flexDirection: 'row', gap: 8, marginTop: 8 },
   photo: { marginTop: 8, aspectRatio: 4 / 3, alignItems: 'center', justifyContent: 'center' },

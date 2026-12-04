@@ -82,7 +82,8 @@ export async function generate(jpegUri: string, style: string, options: Record<s
   // 使い捨てカメラの日付の印に使う（端末の今日の日付）
   const d = new Date();
   form.append('date', `${d.getFullYear()}-${d.getMonth() + 1}-${d.getDate()}`);
-  for (const [k, v] of Object.entries(options)) form.append(`option.${k}`, v);
+  // 題字（title）は端末の中だけで使う（サーバーにも AI にも送らない）
+  for (const [k, v] of Object.entries(options)) if (k !== 'title') form.append(`option.${k}`, v);
   return call<Generation>('/v1/generate', { method: 'POST', body: form });
 }
 

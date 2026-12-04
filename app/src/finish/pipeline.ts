@@ -1,11 +1,11 @@
 // 生成した写真に MARUMIE の仕上げをかけて、JPEG のファイルにする（端末内）
-import { Skia, type SkImage } from '@shopify/react-native-skia';
+import { Skia, type SkImage, type SkTypeface } from '@shopify/react-native-skia';
 import { Asset } from 'expo-asset';
 
 import type { Style } from '@/lib/api';
 import { storeResult } from '@/lib/files';
 
-import { applyLook, boothLogo, coverCompose, coverCrop, coverVariant, crop, FORMAT_JPEG, closeupCompose, mastheadCompose, plateCompose } from './core';
+import { applyLook, boothLogo, cleanTitle, coverCompose, coverCrop, coverVariant, crop, FORMAT_JPEG, closeupCompose, mastheadCompose, modeTitle, plateCompose, y2kTitleLayer } from './core';
 import { finishOf } from './settings';
 import { segment } from './segment';
 
@@ -33,6 +33,28 @@ async function loadUri(uri: string): Promise<SkImage> {
   return img;
 }
 
+// 自分で入れる題字に使う字体（モード誌 = Bodoni Moda、Y2K 誌 = Inter ExtraBold）
+const FONT_FILES = {
+  mode: require('@/assets/fonts/BodoniModa-700Bold.ttf'),
+  y2k: require('@/assets/fonts/Inter-800ExtraBold.ttf'),
+};
+const faces = new Map<number, Promise<SkTypeface>>();
+function typeface(mod: number): Promise<SkTypeface> {
+  if (!faces.has(mod)) {
+    faces.set(
+      mod,
+      (async () => {
+        const a = Asset.fromModule(mod);
+        await a.downloadAsync();
+        const face = Skia.Typeface.MakeFreeTypeFaceFromData(await Skia.Data.fromURI(a.localUri ?? a.uri));
+        if (!face) throw new Error('font');
+        return face;
+      })(),
+    );
+  }
+  return faces.get(mod)!;
+}
+
 function asset(mod: number): Promise<SkImage> {
   if (!cache.has(mod)) {
     cache.set(
@@ -45,6 +67,12 @@ function asset(mod: number): Promise<SkImage> {
     );
   }
   return cache.get(mod)!;
+}
+
+/** 自分で入れた題字（空・MARUMIE のときは null = いつもの題字の画像を使う） */
+function customTitle(options: Record<string, string>): string | null {
+  const t = cleanTitle(options.title ?? '').trim();
+  return t && t !== 'MARUMIE' ? t : null;
 }
 
 /** 仕上げをかけて保存し、そのファイルの場所を返す */
@@ -66,7 +94,9 @@ export async function finishPhoto(uri: string, style: Style, options: Record<str
   } else if (style.post === 'masthead') {
     // モード誌: 題字はいつも人物の後ろ（AI には題字なしで作らせ、ここで置く）
     const cm = await segment(img, 'contain').catch(() => null);
-    img = mastheadCompose(Skia, img, await asset(ASSETS.masthead), await asset(ASSETS.modeFrame), cm, options.shot === 'bust' ? 'bust' : 'thigh');
+    const title = customTitle(options);
+    const mast = title ? modeTitle(Skia, title, await typeface(FONT_FILES.mode)) : null;
+    img = mastheadCompose(Skia, img, mast ?? (await asset(ASSETS.masthead)), await asset(ASSETS.modeFrame), cm, options.shot === 'bust' ? 'bust' : 'thigh');
   } else if (style.post === 'plate') {
     // ロック誌: 決まった台紙に人物だけを切り抜いて置く（いつも同じ型）
     const cm = await segment(img, 'contain').catch(() => null);
@@ -74,7 +104,9 @@ export async function finishPhoto(uri: string, style: Style, options: Record<str
   } else if (style.post === 'closeup') {
     // Y2K 誌: 顔の大きさと位置をそろえて切り出し、表紙の文字をのせる
     const cm = await segment(img, 'contain').catch(() => null);
-    img = closeupCompose(Skia, img, await asset(ASSETS.y2kCover), cm, await asset(ASSETS.y2kMasthead));
+    const title = customTitle(options);
+    const mast = title ? y2kTitleLayer(Skia, title, await typeface(FONT_FILES.y2k)) : null;
+    img = closeupCompose(Skia, img, await asset(ASSETS.y2kCover), cm, mast ?? (await asset(ASSETS.y2kMasthead)));
   }
   return storeResult(img.encodeToBytes(FORMAT_JPEG, 95), `${name}.jpg`);
 }

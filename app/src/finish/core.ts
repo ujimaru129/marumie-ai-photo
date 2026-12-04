@@ -3,7 +3,7 @@
 //   1. LUT（MARUMIE の Day / Night、33³）を強さを決めてかける＋グレイン
 //   2. セルフ写真館: 枠の下の余白を枠の色で塗り、「MARUMIE PHOTO」を置く
 //   3. 雑誌の表紙: 人物の大きさをそろえて切り出し、題字を人物の後ろに置く
-import type { SkImage, Skia as SkiaApi } from '@shopify/react-native-skia';
+import type { SkImage, SkTypeface, Skia as SkiaApi } from '@shopify/react-native-skia';
 
 type S = typeof SkiaApi;
 
@@ -294,8 +294,9 @@ export function mastheadCompose(Sk: S, img: SkImage, masthead: SkImage, frame: S
   }
   const place = (cvs: typeof cv) => { cvs.translate(dx, dy); cvs.scale(sc, sc); };
   cv.save(); place(cv); cv.drawImage(img, 0, 0); cv.restore();
-  const mw = W * MODE.mastheadWidth;
-  const mh = (mw * masthead.height()) / masthead.width();
+  // 題字: 高さは MARUMIE の題字と同じ。自分で入れた題字（title）は、その字の幅のまま横の真ん中に置く
+  const mh = (W * MODE.mastheadWidth * 390) / 1600;
+  const mw = (masthead.width() * mh) / masthead.height();
   const top = Math.max(MODE.head * H - mh * (1 - MODE.overlap), H * 0.02);
   cv.drawImageRectOptions(masthead, Sk.XYWHRect(0, 0, masthead.width(), masthead.height()), Sk.XYWHRect((W - mw) / 2, top, mw, mh), FILTER_LINEAR, MIPMAP_NONE, null);
   // 題字が重なる帯の中だけ、人物を切り抜いてもう一度上に重ねる（題字は必ず人物の後ろ）
@@ -519,6 +520,70 @@ export function backdropKey(img: SkImage, cm: ClassMap | null) {
     return Sk.Image.MakeImage({ width: w, height: bh, colorType: COLOR_RGBA8888, alphaType: ALPHA_UNPREMUL }, Sk.Data.fromBytes(out), w * 4);
   };
   return { top, bottom, cut };
+}
+
+// ---- 自分で入れる題字 ----
+
+/** 題字に使える文字（英大文字・数字・いくつかの記号）。それ以外は取り除く。最大 10 文字 */
+export const TITLE_MAX = 10;
+export function cleanTitle(s: string): string {
+  return s.toUpperCase().replace(/[^A-Z0-9 &'.!?\-]/g, '').replace(/\s+/g, ' ').slice(0, TITLE_MAX);
+}
+
+/**
+ * 文字から題字の画像を作る（字の形にぴったりの大きさ、背景は透明）。
+ * capH: 字の高さ / stretchY: 縦に伸ばす割合（モード誌の細長い字）/ maxW: これより広いときは横だけ縮めて収める
+ */
+export function titleImage(Sk: S, text: string, typeface: SkTypeface, o: { capH: number; maxW: number; stretchY: number; color: string }): SkImage | null {
+  const size = 300;
+  const font = Sk.Font(typeface, size);
+  const pw = Math.ceil(text.length * size * 1.3 + 80);
+  const ph = Math.ceil(size * 1.8);
+  const s0 = surface(Sk, pw, ph);
+  const paint = Sk.Paint();
+  paint.setColor(Sk.Color(o.color));
+  paint.setAntiAlias(true);
+  s0.getCanvas().drawText(text, 40, size * 1.3, paint, font);
+  const raw = snapshot(s0);
+  // 字のあるところだけを切り出す
+  const px = pixels(raw);
+  let x0 = pw, y0 = ph, x1 = -1, y1 = -1;
+  for (let y = 0; y < ph; y++) for (let x = 0; x < pw; x++) if (px[(y * pw + x) * 4 + 3] > 8) {
+    if (x < x0) x0 = x; if (x > x1) x1 = x; if (y < y0) y0 = y; if (y > y1) y1 = y;
+  }
+  if (x1 < 0) return null;
+  const bw = x1 - x0 + 1, bh = y1 - y0 + 1;
+  const sy = o.capH / bh;
+  const sx = Math.min(sy / o.stretchY, o.maxW / bw);
+  const ow = Math.max(1, Math.round(bw * sx)), oh = Math.max(1, Math.round(o.capH));
+  const s1 = surface(Sk, ow, oh);
+  s1.getCanvas().drawImageRectOptions(raw, Sk.XYWHRect(x0, y0, bw, bh), Sk.XYWHRect(0, 0, ow, oh), FILTER_LINEAR, MIPMAP_NONE, null);
+  return snapshot(s1);
+}
+
+/** モード誌の題字（黒、細長い字）。高さと最大幅は MARUMIE の題字と同じ */
+export function modeTitle(Sk: S, text: string, typeface: SkTypeface): SkImage | null {
+  const mw = MODE.w * MODE.mastheadWidth;
+  return titleImage(Sk, text, typeface, { capH: (mw * 390) / 1600, maxW: mw, stretchY: 1.6, color: '#111111' });
+}
+
+/** Y2K 誌の題字（白、影つき）を、表紙と同じ大きさの透明な画像に置く。位置と高さは MARUMIE の題字と同じ（横の真ん中、上から 25px、高さ 203px） */
+export function y2kTitleLayer(Sk: S, text: string, typeface: SkTypeface): SkImage | null {
+  const { w: W, h: H } = Y2K;
+  const img = titleImage(Sk, text, typeface, { capH: 203, maxW: W - 76, stretchY: 1.05, color: '#ffffff' });
+  if (!img) return null;
+  const s = surface(Sk, W, H);
+  const cv = s.getCanvas();
+  const r = Sk.XYWHRect((W - img.width()) / 2, 25, img.width(), img.height());
+  const shadow = Sk.Paint();
+  shadow.setImageFilter(Sk.ImageFilter.MakeBlur(10, 10, TILE_CLAMP, null));
+  shadow.setColorFilter(Sk.ColorFilter.MakeMatrix([0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0.45, 0]));
+  // 影はレイヤーごとぼかす（画像を描くときに直接ぼかすと、影の位置がずれるため）
+  cv.saveLayer(shadow);
+  cv.drawImageRectOptions(img, Sk.XYWHRect(0, 0, img.width(), img.height()), r, FILTER_LINEAR, MIPMAP_NONE, null);
+  cv.restore();
+  cv.drawImageRectOptions(img, Sk.XYWHRect(0, 0, img.width(), img.height()), r, FILTER_LINEAR, MIPMAP_NONE, null);
+  return snapshot(s);
 }
 
 /** Y2K 誌の型: 拡大率（枠いっぱいに対して）・顔の上端・顔の中心の横位置（出来上がりに対する割合） */
