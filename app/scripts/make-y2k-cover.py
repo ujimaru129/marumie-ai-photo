@@ -1,7 +1,7 @@
 # 雑誌 Y2K の表紙の文字（白）を 1344×1792 の透明 PNG に描く
 from PIL import Image, ImageDraw, ImageFont, ImageFilter
 import random
-F='/tmp/claude-0/-home-user/4e59b631-5ff4-53e7-95b0-ef760e78924e/scratchpad/font/package/files/'
+F=__import__('os').environ.get('BODONI_DIR','')+'/'
 A='/home/user/marumie-ai-photo/app/assets/fonts/'
 W,H=1344,1792
 WHITE=(255,255,255,255)
@@ -28,7 +28,7 @@ ms=Image.new('RGBA',(W,H),(0,0,0,0)); ms.putalpha(mast.split()[3].filter(ImageFi
 mo=Image.new('RGBA',(W,H),(0,0,0,0)); mo.alpha_composite(ms); mo.alpha_composite(mast)
 mo.save('/home/user/marumie-ai-photo/app/assets/brand/y2k-masthead.png',optimize=True)
 top=22+m.height
-put(text_img('ISSUE 12',inter5(34)),28,top+18)
+put(text_img('ISSUE 12',inter5(34)),W-28,top+18,'r')  # 右寄せ
 # 右の見出し（右寄せ）
 R=W-48; y=int(H*0.25)
 y+=put(text_img('Freer,',bodI(104,800)),R,y,'r')-6
