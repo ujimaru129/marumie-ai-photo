@@ -599,7 +599,7 @@ export function closeupCompose(Sk: S, img: SkImage, overlay: SkImage, cm: ClassM
   // 写真は枠いっぱい（少し拡大）にして、顔が決めた位置に近づくよう写真の端の範囲でずらす（縮めて余白は作らない）
   const sc = cover * Y2K.zoom;
   let dx = (W - iw * sc) / 2;
-  let dy = (H - ih * sc) / 2;
+  const dy = 0;
   if (cm) {
     const S = cm.size;
     let v0 = Infinity, uSum = 0, n = 0;
@@ -609,7 +609,8 @@ export function closeupCompose(Sk: S, img: SkImage, overlay: SkImage, cm: ClassM
     if (n > 30) {
       const m = mapper(cm, iw, ih);
       dx = Math.min(0, Math.max(W - iw * sc, Y2K.faceX * W - m.x(uSum / n) * sc));
-      dy = Math.min(0, Math.max(H - ih * sc, Y2K.faceTop * H - m.y(v0) * sc));
+      // 上下はずらさない（上の端をそろえる）。AI が頭の上に題字のための余白を空けて作るので、ずらすと髪が題字にかかる
+      void v0;
     }
   }
   const s = surface(Sk, W, H);
