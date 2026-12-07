@@ -91,6 +91,8 @@ export default function Result() {
           {result.images.map((im, i) => (
             <Pressable key={im.variant} onPress={() => setSel(i)} style={[s.thumb, i === sel && s.thumbOn]}>
               <Image source={{ uri: im.uri }} style={StyleSheet.absoluteFill} contentFit="cover" />
+              {/* 選んでいない方は暗い膜をかぶせる（枠ごと半透明にすると、Android で写真が描かれないことがあるため） */}
+              {i !== sel && <View pointerEvents="none" style={[StyleSheet.absoluteFill, { backgroundColor: 'rgba(0,0,0,0.5)' }]} />}
             </Pressable>
           ))}
         </View>
@@ -135,8 +137,8 @@ const s = StyleSheet.create({
   holdTag: { position: 'absolute', top: 12, right: 12, justifyContent: 'center', paddingHorizontal: 12, height: 28, borderRadius: 14, backgroundColor: 'rgba(0,0,0,0.55)' },
   ai: { position: 'absolute', left: 14, top: 18, fontSize: 10, letterSpacing: 1.2, color: '#fff', opacity: 0.85 },
   thumbs: { flexDirection: 'row', justifyContent: 'center', gap: 8, marginTop: 16 },
-  thumb: { width: 54, height: 72, borderRadius: 12, overflow: 'hidden', opacity: 0.45 },
-  thumbOn: { opacity: 1, borderWidth: 2, borderColor: '#fff' },
+  thumb: { width: 54, height: 72, borderRadius: 12, overflow: 'hidden', backgroundColor: C.fill },
+  thumbOn: { borderWidth: 2, borderColor: '#fff' },
   actions: { flexDirection: 'row', justifyContent: 'center', gap: 16, marginTop: 16 },
   reportRow: { flexDirection: 'row', alignItems: 'center', justifyContent: 'center', gap: 5, marginTop: 16, marginBottom: 4 },
   report: { color: 'rgba(255,255,255,0.6)', fontSize: 12 },

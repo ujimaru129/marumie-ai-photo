@@ -3,7 +3,7 @@ import { Image } from 'expo-image';
 import * as ImagePicker from 'expo-image-picker';
 import { router, useLocalSearchParams } from 'expo-router';
 import { useState } from 'react';
-import { Alert, ScrollView, StyleSheet, Text, TextInput, useWindowDimensions, View } from 'react-native';
+import { Alert, Platform, ScrollView, StyleSheet, Text, TextInput, useWindowDimensions, View } from 'react-native';
 import { SafeAreaView, useSafeAreaInsets } from 'react-native-safe-area-context';
 
 import { Ambient } from '@/components/ambient';
@@ -78,9 +78,14 @@ export default function StyleScreen() {
           {(style.post === 'masthead' || style.post === 'closeup') && (
             <View style={{ paddingHorizontal: 24, marginTop: 24 }}>
               <Caption>{t.titleLabel}</Caption>
+              {/* 入力中は打ったとおりに残す（途中で書き換えると、Android のキーボードが同じ文字を何度も入れてしまう）。大文字にする・使えない字を外すのは表紙を作るとき */}
               <TextInput
                 value={options.title ?? ''}
-                onChangeText={(v) => setOptions({ ...options, title: cleanTitle(v) })}
+                onChangeText={(v) => setOptions({ ...options, title: v })}
+                // 予測変換を出さない（変換中の文字が二重に入るのを防ぐ）
+                keyboardType={Platform.OS === 'android' ? 'visible-password' : 'ascii-capable'}
+                autoComplete="off"
+                spellCheck={false}
                 placeholder="MARUMIE"
                 placeholderTextColor={C.faint}
                 maxLength={TITLE_MAX}
@@ -89,7 +94,9 @@ export default function StyleScreen() {
                 returnKeyType="done"
                 style={[fl(700), s.titleInput]}
               />
-              <Text style={[f(500), { fontSize: 11, color: C.sub, marginTop: 8 }]}>{t.titleNote}</Text>
+              <Text style={[f(500), { fontSize: 11, color: C.sub, marginTop: 8 }]}>
+                {cleanTitle(options.title ?? '') ? `${t.titlePreview} ${cleanTitle(options.title ?? '')}` : t.titleNote}
+              </Text>
             </View>
           )}
 
