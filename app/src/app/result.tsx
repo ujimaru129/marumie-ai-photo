@@ -62,7 +62,11 @@ export default function Result() {
           <Text style={[f(700), { fontSize: 15, color: '#fff' }]}>{result.style.name[lang]}</Text>
           {result.images.length > 1 && <Text style={[f(500), { fontSize: 11, color: 'rgba(255,255,255,0.6)' }]}>{t.pickOne}</Text>}
         </View>
-        <View style={{ width: 40 }} />
+        {/* AI で作った写真だと分かる印は、写真の外（右上）に出す */}
+        <View style={{ width: 40, alignItems: 'flex-end' }}>
+          <Text style={[fl(700), s.ai]}>AI</Text>
+          <Text style={[fl(700), s.ai]}>MARUMIE</Text>
+        </View>
       </View>
 
       <View style={s.stage} onLayout={(e) => setBox({ w: e.nativeEvent.layout.width, h: e.nativeEvent.layout.height })}>
@@ -81,7 +85,6 @@ export default function Result() {
           <View style={s.holdTag}>
             <Text style={[f(500), { fontSize: 11, color: '#fff' }]}>{t.hold}</Text>
           </View>
-          {!hold && <Text style={[fl(700), s.ai]}>AI · MARUMIE</Text>}
         </View>
       </View>
       </View>
@@ -135,7 +138,7 @@ const s = StyleSheet.create({
   stage: { flex: 1, marginTop: 8, alignItems: 'center', justifyContent: 'center' },
   main: { borderRadius: 22, overflow: 'hidden', backgroundColor: C.fill },
   holdTag: { position: 'absolute', top: 12, right: 12, justifyContent: 'center', paddingHorizontal: 12, height: 28, borderRadius: 14, backgroundColor: 'rgba(0,0,0,0.55)' },
-  ai: { position: 'absolute', left: 14, top: 18, fontSize: 10, letterSpacing: 1.2, color: '#fff', opacity: 0.85 },
+  ai: { fontSize: 8, letterSpacing: 1, color: 'rgba(255,255,255,0.6)' },
   thumbs: { flexDirection: 'row', justifyContent: 'center', gap: 8, marginTop: 16 },
   // どちらにも縁取りを付ける（選んでいない方は透明）。縁取りのない角丸の枠で切り抜くと、Android で中の写真が描かれないことがあるため
   thumb: { width: 54, height: 72, borderRadius: 12, overflow: 'hidden', backgroundColor: C.fill, borderWidth: 2, borderColor: 'transparent' },
