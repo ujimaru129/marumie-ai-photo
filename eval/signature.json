@@ -39,12 +39,36 @@
     "pro_camera_c": null,
     "pro_camera_s": null,
     "pro_camera_f": null,
-        "campaign_resort": null,
+    "campaign_resort": null,
     "campaign_poster": null,
     "magazine_rock": null,
     "magazine_y2k": null,
     "magazine_mode": null,
     "album_cover": null,
-    "disposable_film": null
+    "disposable_film": null,
+    "cine_waterside": {
+      "lut": null,
+      "grain": 0.3
+    },
+    "cine_rainstreet": {
+      "lut": null,
+      "grain": 0.3
+    },
+    "cine_lilies": {
+      "lut": null,
+      "grain": 0.3
+    },
+    "cine_flare": {
+      "lut": null,
+      "grain": 0.3
+    },
+    "situ_train": {
+      "lut": null,
+      "grain": 0.3
+    },
+    "situ_cinema": {
+      "lut": null,
+      "grain": 0.3
+    }
   }
 }
