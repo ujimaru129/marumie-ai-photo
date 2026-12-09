@@ -5,7 +5,7 @@ import { Asset } from 'expo-asset';
 import type { Style } from '@/lib/api';
 import { storeResult } from '@/lib/files';
 
-import { applyLook, boothLogo, cleanTitle, coverCompose, coverCrop, coverVariant, crop, FORMAT_JPEG, closeupCompose, mastheadCompose, modeTitle, plateCompose, y2kTitleLayer } from './core';
+import { applyLook, boothLogo, cleanTitle, coverCompose, coverCrop, coverVariant, crop, FORMAT_JPEG, closeupCompose, mastheadCompose, modeTitle, plateCompose, softLight, y2kTitleLayer } from './core';
 import { finishOf } from './settings';
 import { segment } from './segment';
 
@@ -80,6 +80,8 @@ export async function finishPhoto(uri: string, style: Style, options: Record<str
   let img = await loadUri(uri);
   const f = finishOf(style, options);
   const lut = f?.lut ? await asset(/Night/i.test(f.lut) ? ASSETS.night : ASSETS.day) : null;
+  // やわらかい光（ミスト・フィルターとフレア）は、粒子をのせる前にかける
+  if (f?.soft) img = softLight(Skia, img, f.soft);
   img = applyLook(Skia, img, { lut, strength: f?.strength ?? 0, grain: f?.grain ?? 0 }, style.mirror);
 
   if (style.post === 'booth') {

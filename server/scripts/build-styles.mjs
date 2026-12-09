@@ -28,6 +28,7 @@ function finish(promptName) {
     lut: base ? base.lut : null,
     strength: v.strength ?? (base ? base.strength : 0),
     grain: v.grain ?? 0,
+    soft: v.soft ?? 0,
   };
 }
 

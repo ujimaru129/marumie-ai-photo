@@ -48,27 +48,33 @@
     "disposable_film": null,
     "cine_waterside": {
       "lut": null,
-      "grain": 0.3
+      "grain": 0.3,
+      "soft": 1
     },
     "cine_rainstreet": {
       "lut": null,
-      "grain": 0.3
+      "grain": 0.3,
+      "soft": 1
     },
     "cine_lilies": {
       "lut": null,
-      "grain": 0.3
+      "grain": 0.3,
+      "soft": 1
     },
     "cine_flare": {
       "lut": null,
-      "grain": 0.3
+      "grain": 0.3,
+      "soft": 1
     },
     "situ_train": {
       "lut": null,
-      "grain": 0.3
+      "grain": 0.3,
+      "soft": 1
     },
     "situ_cinema": {
       "lut": null,
-      "grain": 0.3
+      "grain": 0.3,
+      "soft": 1
     }
   }
 }

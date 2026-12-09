@@ -15,6 +15,7 @@ const MIPMAP_NONE = 0;
 const COLOR_RGBA8888 = 4;
 const ALPHA_UNPREMUL = 3;
 const BLEND_DST_IN = 6;
+const BLEND_SCREEN = 14;
 export const FORMAT_JPEG = 3;
 
 export const LUT_SIZE = 33;
@@ -96,6 +97,47 @@ export function applyLook(Sk: S, img: SkImage, look: Look, mirror = false): SkIm
   const paint = Sk.Paint();
   paint.setShader(shader);
   s.getCanvas().drawRect(Sk.XYWHRect(0, 0, w, h), paint);
+  return snapshot(s);
+}
+
+/**
+ * やわらかい光の仕上げ（ミスト・フィルター＋ぼけたフレア）。AI の写真のカリカリした描写をやわらげる。amount 0〜1
+ * 1. ぼかした写真を薄く重ねて、輪郭の硬さを落とす
+ * 2. 明るいところだけをぼかして重ね（スクリーン）、光をにじませる（ミスト・フィルターのハレーション）
+ * 3. 上の隅から、大きくぼけた光のかすみを重ねる（逆光のフレア）
+ */
+export function softLight(Sk: S, img: SkImage, amount: number): SkImage {
+  if (amount <= 0) return img;
+  const w = img.width();
+  const h = img.height();
+  const r = Math.max(w, h);
+  const s = surface(Sk, w, h);
+  const cv = s.getCanvas();
+  cv.drawImage(img, 0, 0);
+  const full = Sk.XYWHRect(0, 0, w, h);
+  // 1. 輪郭をやわらかく
+  const soft = Sk.Paint();
+  soft.setImageFilter(Sk.ImageFilter.MakeBlur(r * 0.004, r * 0.004, TILE_CLAMP, null));
+  soft.setAlphaf(0.45 * amount);
+  cv.drawImageRectOptions(img, full, full, FILTER_LINEAR, MIPMAP_NONE, soft);
+  // 2. 明るいところのにじみ（暗いところは黒にしてから、大きくぼかしてスクリーンで重ねる）
+  const glow = Sk.Paint();
+  glow.setImageFilter(Sk.ImageFilter.MakeBlur(r * 0.02, r * 0.02, TILE_CLAMP, null));
+  const k = 2.2, off = -1.2;
+  glow.setColorFilter(Sk.ColorFilter.MakeMatrix([k, 0, 0, 0, off, 0, k, 0, 0, off, 0, 0, k, 0, off, 0, 0, 0, 1, 0]));
+  glow.setBlendMode(BLEND_SCREEN);
+  glow.setAlphaf(0.55 * amount);
+  cv.drawImageRectOptions(img, full, full, FILTER_LINEAR, MIPMAP_NONE, glow);
+  // 3. 上の隅からのぼけた光（暖かい白と、少しの青のにじみ）
+  const flare = (cx: number, cy: number, rad: number, inner: string) => {
+    const p = Sk.Paint();
+    p.setShader(Sk.Shader.MakeRadialGradient({ x: cx, y: cy }, rad, [Sk.Color(inner), Sk.Color('rgba(255,255,255,0)')], null, TILE_CLAMP));
+    p.setBlendMode(BLEND_SCREEN);
+    p.setAlphaf(amount);
+    cv.drawRect(full, p);
+  };
+  flare(w * 0.78, -h * 0.05, r * 0.75, 'rgba(255,246,232,0.55)');
+  flare(w * 0.15, h * 0.18, r * 0.35, 'rgba(190,220,255,0.18)');
   return snapshot(s);
 }
 
