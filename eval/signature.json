@@ -64,7 +64,7 @@
     "cine_flare": {
       "lut": null,
       "grain": 0.3,
-      "soft": 1
+      "soft": 0.6
     },
     "situ_train": {
       "lut": null,
