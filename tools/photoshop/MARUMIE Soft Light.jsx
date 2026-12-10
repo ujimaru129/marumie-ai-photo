@@ -65,28 +65,26 @@ function marumieSoftLight(AMOUNT, GRAIN) {
     app.preferences.rulerUnits = units;
   }
 
-  // 円形グラデーション（中心の色 → 透明）のレイヤーを作る
+  // 円形グラデーション（中心の色 → 透明）の塗りつぶしレイヤーを作る（あとから編集できる）
+  // Photoshop の円形グラデーションは、比率100%で半径＝画像の幅の半分、位置のずれは幅・高さに対する%
   function flare(parent, name, cx, cy, rad, rgb, opacity) {
-    var l = parent.artLayers.add();
-    l.name = name;
-    l.move(parent, ElementPlacement.PLACEATBEGINNING);
-    doc.activeLayer = l;
-    var d = new ActionDescriptor();
-    var p1 = new ActionDescriptor();
-    p1.putUnitDouble(cTID('Hrzn'), cTID('#Pxl'), cx);
-    p1.putUnitDouble(cTID('Vrtc'), cTID('#Pxl'), cy);
-    d.putObject(cTID('From'), cTID('Pnt '), p1);
-    var p2 = new ActionDescriptor();
-    p2.putUnitDouble(cTID('Hrzn'), cTID('#Pxl'), cx + rad);
-    p2.putUnitDouble(cTID('Vrtc'), cTID('#Pxl'), cy);
-    d.putObject(cTID('T   '), cTID('Pnt '), p2);
-    d.putEnumerated(cTID('Type'), cTID('GrdT'), cTID('Rdl '));
-    d.putBoolean(cTID('Dthr'), true);
-    d.putBoolean(cTID('UsMs'), true);
+    var sTID = function (x) { return app.stringIDToTypeID(x); };
+    doc.activeLayer = parent;
+    var d = new ActionDescriptor(), ref = new ActionReference();
+    ref.putClass(sTID('contentLayer'));
+    d.putReference(cTID('null'), ref);
+    var cl = new ActionDescriptor(), g = new ActionDescriptor();
+    g.putEnumerated(cTID('Type'), cTID('GrdT'), cTID('Rdl '));
+    g.putUnitDouble(cTID('Scl '), cTID('#Prc'), rad / (w / 2) * 100);
+    g.putBoolean(cTID('Algn'), true);
+    var o = new ActionDescriptor();
+    o.putUnitDouble(cTID('Hrzn'), cTID('#Prc'), (cx / w - 0.5) * 100);
+    o.putUnitDouble(cTID('Vrtc'), cTID('#Prc'), (cy / h - 0.5) * 100);
+    g.putObject(cTID('Ofst'), cTID('Pnt '), o);
     var gr = new ActionDescriptor();
     gr.putString(cTID('Nm  '), name);
     gr.putEnumerated(cTID('GrdF'), cTID('GrdF'), cTID('CstS'));
-    gr.putDouble(cTID('Intr'), 4096);
+    gr.putDouble(cTID('Intr'), 0);   // なめらかさ0 = まっすぐ薄くなる（アプリと同じ）
     var colors = new ActionList();
     for (var i = 0; i < 2; i++) {
       var st = new ActionDescriptor(), c = new ActionDescriptor();
@@ -107,8 +105,13 @@ function marumieSoftLight(AMOUNT, GRAIN) {
       alphas.putObject(cTID('TrnS'), t);
     }
     gr.putList(cTID('Trns'), alphas);
-    d.putObject(cTID('Grad'), cTID('Grdn'), gr);
-    executeAction(cTID('Gdnt'), d, DialogModes.NO);
+    g.putObject(cTID('Grad'), cTID('Grdn'), gr);
+    cl.putObject(cTID('Type'), sTID('gradientLayer'), g);
+    d.putObject(cTID('Usng'), sTID('contentLayer'), cl);
+    executeAction(cTID('Mk  '), d, DialogModes.NO);
+    var l = doc.activeLayer;
+    l.name = name;
+    try { l.move(parent, ElementPlacement.PLACEATBEGINNING); } catch (e2) {}
     l.blendMode = BlendMode.SCREEN;
     l.opacity = opacity;
   }
