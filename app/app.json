@@ -70,6 +70,12 @@
         "projectId": "63e46a1e-4382-40b4-9c20-0c64c6d5f9bb"
       }
     },
-    "owner": "ujimaru129"
+    "owner": "ujimaru129",
+    "runtimeVersion": {
+      "policy": "appVersion"
+    },
+    "updates": {
+      "url": "https://u.expo.dev/63e46a1e-4382-40b4-9c20-0c64c6d5f9bb"
+    }
   }
 }
