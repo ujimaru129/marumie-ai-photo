@@ -1,0 +1,5 @@
+numpy>=1.24
+pillow>=10.0
+opencv-python-headless>=4.8
+ai-edge-litert>=1.0     # 人物マスク（アプリと同じ selfie_multiclass の tflite）
+onnxruntime>=1.17       # 奥行き推定（Depth Anything V2 Small）
