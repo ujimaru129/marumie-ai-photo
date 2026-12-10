@@ -3,6 +3,8 @@
 import { AlphaType, ColorType, Skia, type SkImage } from '@shopify/react-native-skia';
 import { loadTensorflowModel, type TensorflowModel } from 'react-native-fast-tflite';
 
+import { mergeTiles, tilesFor, type ProbMap } from '@/parallax/core';
+
 import type { ClassMap } from './core';
 
 const SIZE = 256;
@@ -44,4 +46,44 @@ export async function segment(img: SkImage, fit: 'cover' | 'contain' = 'cover'):
     for (let v = 0; v < SIZE; v++) for (let u = 0; u < SIZE; u++) if (u < x0 || u >= x1 || v < y0 || v >= y1) classMap[v * SIZE + u] = 0;
   }
   return { classMap, size: SIZE, fit };
+}
+
+/**
+ * 人物の確からしさ（0〜1）を写真全体について求める（動く写真で使う）。
+ * segment() は真ん中の正方形だけを見るので、縦長の写真では頭の上や足元が切れる。ここでは上下（横長なら左右）2枚の正方形で推論してつなぐ
+ */
+export async function personProbability(img: SkImage): Promise<ProbMap | null> {
+  // eslint-disable-next-line @typescript-eslint/no-require-imports
+  model ??= loadTensorflowModel(require('@/assets/models/selfie_multiclass_256x256.tflite'), []);
+  const m = await model;
+  const w = img.width();
+  const h = img.height();
+  const results: Float32Array[] = [];
+  for (const t of tilesFor(w, h)) {
+    const surface = Skia.Surface.Make(SIZE, SIZE);
+    if (!surface) return null;
+    surface.getCanvas().drawImageRect(img, Skia.XYWHRect(t.x, t.y, t.side, t.side), Skia.XYWHRect(0, 0, SIZE, SIZE), Skia.Paint());
+    surface.flush();
+    const px = surface.makeImageSnapshot().readPixels(0, 0, { width: SIZE, height: SIZE, colorType: ColorType.RGBA_8888, alphaType: AlphaType.Unpremul }) as Uint8Array | null;
+    if (!px) return null;
+    const n = SIZE * SIZE;
+    const input = new Float32Array(n * 3);
+    for (let i = 0; i < n; i++) {
+      input[i * 3] = px[i * 4] / 255;
+      input[i * 3 + 1] = px[i * 4 + 1] / 255;
+      input[i * 3 + 2] = px[i * 4 + 2] / 255;
+    }
+    const out = new Float32Array((await m.run([input.buffer]))[0] as ArrayBuffer);
+    // 6クラスの生スコア → 「背景ではない」確率（softmax）
+    const prob = new Float32Array(n);
+    for (let i = 0; i < n; i++) {
+      let mx = -Infinity;
+      for (let c = 0; c < 6; c++) mx = Math.max(mx, out[i * 6 + c]);
+      let sum = 0;
+      for (let c = 0; c < 6; c++) sum += Math.exp(out[i * 6 + c] - mx);
+      prob[i] = 1 - Math.exp(out[i * 6] - mx) / sum;
+    }
+    results.push(prob);
+  }
+  return mergeTiles(w, h, SIZE, results);
 }

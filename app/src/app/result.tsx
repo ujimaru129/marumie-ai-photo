@@ -107,6 +107,7 @@ export default function Result() {
       <View style={s.actions}>
         <RoundAction icon="save" label={t.save} onPress={save} busy={saving} light />
         <RoundAction icon="share" label={t.share} onPress={share} light />
+        <RoundAction icon="motion" label={t.motion} onPress={() => router.push({ pathname: '/motion', params: { uri: current.uri } })} light />
         <RoundAction icon="again" label={t.again} onPress={() => router.dismissTo({ pathname: '/style/[id]', params: { id: result.style.id } })} light />
       </View>
       <Pressable onPress={() => setReporting(true)} hitSlop={8} style={s.reportRow}>

@@ -28,6 +28,7 @@ export default function RootLayout() {
         <Stack.Screen name="enhance" />
         <Stack.Screen name="generating" options={{ gestureEnabled: false, animation: 'fade' }} />
         <Stack.Screen name="result" options={{ gestureEnabled: false, animation: 'fade' }} />
+        <Stack.Screen name="motion" options={{ animation: 'fade' }} />
       </Stack>
     </GestureHandlerRootView>
   );

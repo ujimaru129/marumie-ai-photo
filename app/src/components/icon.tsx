@@ -16,6 +16,7 @@ const NAMES = {
   check: { ios: 'checkmark', android: 'check', web: 'check' },
   flag: { ios: 'flag', android: 'flag', web: 'flag' },
   arrow: { ios: 'arrow.right', android: 'arrow_forward', web: 'arrow_forward' },
+  motion: { ios: 'rotate.3d', android: 'view_in_ar', web: 'view_in_ar' },
 } as const;
 
 export type IconName = keyof typeof NAMES;
