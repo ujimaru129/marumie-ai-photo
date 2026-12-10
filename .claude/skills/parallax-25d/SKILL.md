@@ -26,8 +26,12 @@ mkdir -p eval/models/depth && curl -L -o eval/models/depth/model_fp16.onnx \
 ## 作る
 
 ```bash
-/tmp/p25/bin/python -I eval/parallax/make.py <写真> [--fx none|motes|rain] [--no-depth] [--amp 26] [--dolly 60] [--fps 30] [--duration 6]
+/tmp/p25/bin/python -I eval/parallax/make.py <写真> [--preset sns|wallpaper] [--fx none|motes|rain] [--no-depth] [--amp 26] [--dolly 60] [--fps 30] [--duration 6]
 ```
+
+- `--preset sns`: 8秒・動き大きめ・光の粒（TikTok・リール向け）
+- `--preset wallpaper`: 3秒・動き小さめ・効果なし（ロック画面の壁紙。iPhone の Live Photo の長さ）
+- SNS・壁紙に使うなら写真は **9:16** で用意する（Muse Image は `size` に 1080x1920）。壁紙は上の方に時計が重なるので、人物は下寄りの構図がよい
 
 作業フォルダ `eval/out/parallax/<YYYYMMDD_HHMMSS>/`（`.gitignore` 済み。人の写真なのでリポジトリに入れない）:
 

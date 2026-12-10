@@ -55,9 +55,10 @@ def _fill(rgb: np.ndarray, hole: np.ndarray, scale: float = 0.33) -> np.ndarray:
     return out
 
 
-def _mirror_fill(rgb: np.ndarray, hole: np.ndarray, src: np.ndarray) -> tuple[np.ndarray, np.ndarray]:
+def _mirror_fill(rgb: np.ndarray, hole: np.ndarray, src: np.ndarray, skip: int = 0) -> tuple[np.ndarray, np.ndarray]:
     """hole の所を、すぐ上にある src（人物）の画素を上下に折り返して埋める。
     テーブル・カウンター・手すりのような横長の手前の物に隠れた体の続きを、服の質感のまま延ばす。
+    skip: 境目のすぐ上の skip 行は使わない（手前の物のぼけが服に掛かっていて、花びらなどを写してしまうため）
     戻り値: (埋めた画像, 埋められた所)"""
     out = rgb.copy()
     done = np.zeros(hole.shape, bool)
@@ -69,14 +70,36 @@ def _mirror_fill(rgb: np.ndarray, hole: np.ndarray, src: np.ndarray) -> tuple[np
         starts = ys[np.r_[True, np.diff(ys) > 1]]
         ends = ys[np.r_[np.diff(ys) > 1, True]]
         for y0, y1 in zip(starts, ends):
-            if y0 == 0 or not col_s[y0 - 1]:
+            if y0 == 0 or not col_s[max(0, y0 - 1 - skip)]:
                 continue
             yy = np.arange(y0, y1 + 1)
-            sy = 2 * y0 - 1 - yy
+            sy = 2 * y0 - 1 - skip - yy
             ok = (sy >= 0) & col_s[np.clip(sy, 0, H - 1)]
             out[yy[ok], x] = rgb[sy[ok], x]
             done[yy[ok], x] = True
     return out, done
+
+
+def _decontaminate(rgb: np.ndarray, alpha: np.ndarray, core: float = 0.9) -> np.ndarray:
+    """柔らかい輪郭（半透明の所）の色を、そのレイヤーの中身の色で置き換える。
+    元の写真の輪郭の画素には後ろの色（服・背景）が混ざっていて、レイヤーが動くと「後ろの色の薄い縁」が一緒に動いて見えるため"""
+    inner = alpha >= core
+    if not inner.any():
+        return rgb
+    filled = _fill(rgb, ~inner, scale=0.33)
+    out = rgb.copy()
+    edge = (alpha > 0.002) & ~inner
+    out[edge] = filled[edge]
+    return out
+
+
+def _fill_holes(mask: np.ndarray) -> np.ndarray:
+    """マスクの中の穴（外とつながっていない所）を埋める"""
+    inv = (~mask).astype(np.uint8)
+    n, lab = cv2.connectedComponents(inv, connectivity=4)
+    border = set(np.unique(np.r_[lab[0], lab[-1], lab[:, 0], lab[:, -1]]))
+    holes = (lab > 0) & ~np.isin(lab, list(border))
+    return mask | holes
 
 
 def _soft(mask: np.ndarray, rgb: np.ndarray, r: int) -> np.ndarray:
@@ -84,7 +107,7 @@ def _soft(mask: np.ndarray, rgb: np.ndarray, r: int) -> np.ndarray:
     return np.clip(segment.guided_filter(gray, mask.astype(np.float32), r, 1e-3), 0, 1)
 
 
-def build_layers(rgb: np.ndarray, use_depth: bool = True, band_frac: float = 0.06, fg_gap: float = 0.12) -> tuple[list[Layer], dict]:
+def build_layers(rgb: np.ndarray, use_depth: bool = True, band_frac: float = 0.06, fg_gap: float = 0.2, jump_min: float = 0.1) -> tuple[list[Layer], dict]:
     """rgb: H×W×3 uint8。戻り値: 奥 → 手前のレイヤーと、判断に使った値"""
     H, W = rgb.shape[:2]
     r = max(4, round(min(H, W) / 160))
@@ -98,14 +121,40 @@ def build_layers(rgb: np.ndarray, use_depth: bool = True, band_frac: float = 0.0
     fg = np.zeros((H, W), bool)
     if use_depth:
         near = depth_mod.nearness(rgb)
-        info["person_nearness_p80"] = round(float(np.percentile(near[person], 80)), 3) if person.any() else None
-        thr = (np.percentile(near[person], 80) if person.any() else 0.6) + fg_gap
-        fg = (near > thr) & ~person
+        # 人物の近さは中央値で測る（人物マスクに手前の花などが混ざっても引っぱられない）
+        person_near = float(np.median(near[person])) if person.any() else 0.5
+        info["person_nearness_median"] = round(person_near, 3)
+        thr = person_near + fg_gap
+        # 人物マスクより奥行きを優先する: 人物の前にある花・テーブルは、人物マスクに入っていても手前に回す
+        fg = near > thr
         fg = cv2.morphologyEx(fg.astype(np.uint8), cv2.MORPH_OPEN, np.ones((5, 5), np.uint8)).astype(bool)
         fg = _largest_components(fg, 0.05) if fg.any() else fg
         # 小さすぎる手前の塊は分けない（ちらつくだけ）
         if fg.mean() < 0.01:
             fg[:] = False
+        if fg.any():
+            # 人物マスクと重なった手前の塊は、境目で奥行きが急に変わるときだけ手前に回す
+            # （人物の前の花 = 段差あり → 手前 ／ テーブルに置いた腕 = 体からなだらかに近づく → 人物のまま）
+            n, lab = cv2.connectedComponents((fg & person).astype(np.uint8), connectivity=8)
+            k = np.ones((2 * r + 1, 2 * r + 1), np.uint8)
+            jumps = []
+            for i in range(1, n):
+                comp = lab == i
+                if comp.sum() < 50:
+                    continue
+                inner = comp & ~cv2.erode(comp.astype(np.uint8), k).astype(bool)
+                outer = cv2.dilate(comp.astype(np.uint8), k).astype(bool) & ~comp & person & ~fg
+                if not outer.any():
+                    continue
+                jump = float(np.median(near[inner]) - np.median(near[outer]))
+                jumps.append(round(jump, 3))
+                if jump < jump_min:
+                    fg &= ~comp  # 人物の一部として残す
+            info["overlap_jumps"] = jumps
+            if fg.mean() < 0.01:
+                fg[:] = False
+            person = _largest_components(person & ~fg)
+            person_a = person_a * cv2.dilate(person.astype(np.uint8), np.ones((2 * r + 1, 2 * r + 1), np.uint8))
         info["fg_threshold"] = round(float(thr), 3)
         info["fg_share"] = round(float(fg.mean()), 3)
 
@@ -120,17 +169,22 @@ def build_layers(rgb: np.ndarray, use_depth: bool = True, band_frac: float = 0.0
     # L2 人物: 手前の物に隠れていた所のうち、人物から band 以内だけを人物の色で埋めて延ばす
     if person.any():
         p_rgb = rgb.copy()
-        alpha = person_a.copy()
+        # 人物の内側は不透明にする（手前の花が重なった所などで、人物マスクの確かさが下がって半透明になり、
+        # 動いたときに後ろが透けて「縁」が見えるため）。柔らかいのは外側の輪郭だけ
+        solid = _fill_holes(person)
+        alpha = np.maximum(person_a, cv2.erode(solid.astype(np.uint8), np.ones((2 * r + 1, 2 * r + 1), np.uint8)).astype(np.float32))
         if fg.any():
             dist = cv2.distanceTransform((~person).astype(np.uint8), cv2.DIST_L2, 5)
             ext = fg & (dist < band)
             if ext.any():
                 # 延ばした所は、止まっているときは手前の物に隠れている。見えるのは動いたときの細い帯だけ
-                p_rgb, done = _mirror_fill(rgb, ext, person)
+                clean = person & (person_a > 0.95)
+                p_rgb, done = _mirror_fill(rgb, ext, clean, skip=3 * r)
                 rest = ext & ~done
                 if rest.any():
                     p_rgb = _fill(p_rgb, rest, scale=0.5)
                 alpha = np.maximum(alpha, ext.astype(np.float32))
+        p_rgb = _decontaminate(p_rgb, alpha)
         layers.append(Layer("person", np.dstack([p_rgb.astype(np.float32) / 255.0, alpha]), z=1000.0))
 
     # L3 手前
@@ -139,7 +193,8 @@ def build_layers(rgb: np.ndarray, use_depth: bool = True, band_frac: float = 0.0
         fa = cv2.GaussianBlur(fg.astype(np.float32), (0, 0), r * 0.75)
         fa = _soft(fa, rgb, r * 2)
         fa = np.clip((fa - 0.15) / 0.7, 0, 1)
-        layers.append(Layer("foreground", np.dstack([rgbf, fa.astype(np.float32)]), z=640.0))
+        f_rgb = _decontaminate(rgb, fa)
+        layers.append(Layer("foreground", np.dstack([f_rgb.astype(np.float32) / 255.0, fa.astype(np.float32)]), z=640.0))
 
     info["layers"] = [l.name for l in layers]
     info["band_px"] = band

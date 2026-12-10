@@ -1,6 +1,6 @@
 """写真1枚 → 2.5D のループ動画（検証用のコマンド）。
 
-  python3 make.py <写真> [--out ../out/parallax] [--fps 30] [--duration 6] [--no-depth] [--fx none|motes|rain]
+  python3 make.py <写真> [--preset sns|wallpaper] [--out ../out/parallax] [--fps 30] [--duration 6] [--no-depth] [--fx none|motes|rain]
 
 作るもの（<out>/<YYYYMMDD_HHMMSS>/）:
   layers/L1_background.png …  奥 → 手前の RGBA レイヤー
@@ -71,7 +71,13 @@ def main() -> None:
     ap.add_argument("--fx", default="none", choices=["none", "motes", "rain"])
     ap.add_argument("--amp", type=float, default=26.0, help="カメラの左右の動き")
     ap.add_argument("--dolly", type=float, default=60.0, help="カメラの前後の動き")
+    ap.add_argument("--preset", choices=["sns", "wallpaper"], default=None,
+                    help="sns: 8秒・動き大きめ・光の粒 ／ wallpaper: 3秒・動き小さめ・効果なし（iPhone の Live Photo の長さ）")
     a = ap.parse_args()
+    if a.preset == "sns":
+        a.duration, a.amp, a.dolly, a.fx = 8.0, 32.0, 80.0, "motes"
+    elif a.preset == "wallpaper":
+        a.duration, a.amp, a.dolly, a.fx = 3.0, 14.0, 30.0, "none"
 
     task = Path(a.out) / (a.name or datetime.now().strftime("%Y%m%d_%H%M%S"))
     for sub in ("layers", "qa", "output"):
