@@ -63,9 +63,12 @@ export default function Result() {
           {result.images.length > 1 && <Text style={[f(500), { fontSize: 11, color: 'rgba(255,255,255,0.6)' }]}>{t.pickOne}</Text>}
         </View>
         {/* AI で作った写真だと分かる印は、写真の外（右上）に出す */}
-        <View style={{ width: 40, alignItems: 'flex-end' }}>
-          <Text style={[fl(700), s.ai]}>AI</Text>
-          <Text style={[fl(700), s.ai]}>MARUMIE</Text>
+        {/* 幅は閉じるボタンと同じ 40 にして題名を真ん中に保ち、文字は右寄せではみ出させる（折り返さない） */}
+        <View style={{ width: 40, height: 40 }}>
+          <View style={{ position: 'absolute', right: 0, top: 9, alignItems: 'flex-end' }}>
+            <Text numberOfLines={1} style={[fl(700), s.ai]}>AI</Text>
+            <Text numberOfLines={1} style={[fl(700), s.ai]}>MARUMIE</Text>
+          </View>
         </View>
       </View>
 
