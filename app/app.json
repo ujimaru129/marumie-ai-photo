@@ -13,7 +13,8 @@
       "supportsTablet": false,
       "infoPlist": {
         "ITSAppUsesNonExemptEncryption": false
-      }
+      },
+      "buildNumber": "2026121001"
     },
     "android": {
       "adaptiveIcon": {
@@ -64,7 +65,11 @@
       "reactCompiler": true
     },
     "extra": {
-      "apiUrl": "https://marumie-ai-photo.332-records.workers.dev"
-    }
+      "apiUrl": "https://marumie-ai-photo.332-records.workers.dev",
+      "eas": {
+        "projectId": "63e46a1e-4382-40b4-9c20-0c64c6d5f9bb"
+      }
+    },
+    "owner": "ujimaru129"
   }
 }
