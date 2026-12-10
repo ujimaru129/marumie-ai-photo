@@ -115,20 +115,16 @@ export function softLight(Sk: S, img: SkImage, amount: number): SkImage {
   const cv = s.getCanvas();
   cv.drawImage(img, 0, 0);
   const full = Sk.XYWHRect(0, 0, w, h);
-  // 1. 輪郭をやわらかく
-  const soft = Sk.Paint();
-  soft.setImageFilter(Sk.ImageFilter.MakeBlur(r * 0.004, r * 0.004, TILE_CLAMP, null));
-  soft.setAlphaf(0.45 * amount);
-  cv.drawImageRectOptions(img, full, full, FILTER_LINEAR, MIPMAP_NONE, soft);
-  // 2. 明るいところのにじみ（暗いところは黒にしてから、大きくぼかしてスクリーンで重ねる）
+  // 1. 明るいところだけのにじみ（全体はぼかさない。暗いところ・中間は黒にしてから、大きくぼかしてスクリーンで重ねる）
+  //    細部（顔・髪・服）はそのまま残し、光の周りだけミスト・フィルターのようにふわっとさせる
   const glow = Sk.Paint();
-  glow.setImageFilter(Sk.ImageFilter.MakeBlur(r * 0.02, r * 0.02, TILE_CLAMP, null));
-  const k = 2.2, off = -1.2;
+  glow.setImageFilter(Sk.ImageFilter.MakeBlur(r * 0.025, r * 0.025, TILE_CLAMP, null));
+  const k = 3, off = -2;
   glow.setColorFilter(Sk.ColorFilter.MakeMatrix([k, 0, 0, 0, off, 0, k, 0, 0, off, 0, 0, k, 0, off, 0, 0, 0, 1, 0]));
   glow.setBlendMode(BLEND_SCREEN);
-  glow.setAlphaf(0.55 * amount);
+  glow.setAlphaf(0.5 * amount);
   cv.drawImageRectOptions(img, full, full, FILTER_LINEAR, MIPMAP_NONE, glow);
-  // 3. 上の隅からのぼけた光（暖かい白と、少しの青のにじみ）
+  // 2. 上の隅からのぼけた光（暖かい白と、少しの青のにじみ）
   const flare = (cx: number, cy: number, rad: number, inner: string) => {
     const p = Sk.Paint();
     p.setShader(Sk.Shader.MakeRadialGradient({ x: cx, y: cy }, rad, [Sk.Color(inner), Sk.Color('rgba(255,255,255,0)')], null, TILE_CLAMP));
@@ -136,7 +132,7 @@ export function softLight(Sk: S, img: SkImage, amount: number): SkImage {
     p.setAlphaf(amount);
     cv.drawRect(full, p);
   };
-  flare(w * 0.78, -h * 0.05, r * 0.75, 'rgba(255,246,232,0.55)');
+  flare(w * 0.78, -h * 0.05, r * 0.75, 'rgba(255,246,232,0.4)');
   flare(w * 0.15, h * 0.18, r * 0.35, 'rgba(190,220,255,0.18)');
   return snapshot(s);
 }
