@@ -44,6 +44,12 @@ function marumieCellulite(LEVEL, LABEL) {
     d.putUnitDouble(cTID('Rds '), cTID('#Pxl'), rad);
     d.putInteger(cTID('Thsh'), thr);
     executeAction(sTID('surfaceBlur'), d, DialogModes.NO);
+    // 「ぼかし（表面）」は R・G・B を別々に判定するので、色によってならし方がずれて赤い粒が出ることがある。
+    // 直後に「フェード」で描画モードを輝度にして、明るさだけをならす（色はそのまま）。
+    var f = new ActionDescriptor();
+    f.putUnitDouble(cTID('Opct'), cTID('#Prc'), 100);
+    f.putEnumerated(cTID('Md  '), cTID('BlnM'), cTID('Lmns'));
+    executeAction(cTID('Fade'), f, DialogModes.NO);
 
     // グループに全部隠すマスク → 白ブラシでなでた所だけ効く
     doc.activeLayer = group;
