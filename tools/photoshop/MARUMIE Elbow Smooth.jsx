@@ -52,6 +52,7 @@ function marumieElbow() {
     lv.putList(cTID('Adjs'), la);
     executeAction(cTID('Lvls'), lv, DialogModes.NO);
     doc.activeChannels = doc.componentChannels;
+    doc.selection.load(subj);
     // 人物の外を消す
     doc.selection.invert();
     doc.activeLayer = cut;
