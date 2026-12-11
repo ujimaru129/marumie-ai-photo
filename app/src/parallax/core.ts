@@ -56,17 +56,28 @@ export function mergeTiles(w: number, h: number, size: number, results: Float32A
 
 // ---- 小さな画像処理（Float32Array、幅 w・高さ h） ----
 
+/** 双線形で読むときの、片方の向きの表（読む2つの位置と重み）。何度も使うので先に作る */
+function bilinearTable(sn: number, dn: number) {
+  const i0 = new Int32Array(dn), i1 = new Int32Array(dn), t = new Float32Array(dn);
+  for (let k = 0; k < dn; k++) {
+    const f = Math.min(sn - 1, Math.max(0, ((k + 0.5) * sn) / dn - 0.5));
+    i0[k] = Math.floor(f);
+    i1[k] = Math.min(sn - 1, i0[k] + 1);
+    t[k] = f - i0[k];
+  }
+  return { i0, i1, t };
+}
+
 function resizeBilinear(src: Float32Array, sw: number, sh: number, dw: number, dh: number): Float32Array {
   const out = new Float32Array(dw * dh);
+  const X = bilinearTable(sw, dw), Y = bilinearTable(sh, dh);
   for (let y = 0; y < dh; y++) {
-    const fy = Math.min(sh - 1, Math.max(0, ((y + 0.5) * sh) / dh - 0.5));
-    const y0 = Math.floor(fy), y1 = Math.min(sh - 1, y0 + 1), ty = fy - y0;
+    const r0 = Y.i0[y] * sw, r1 = Y.i1[y] * sw, ty = Y.t[y];
     for (let x = 0; x < dw; x++) {
-      const fx = Math.min(sw - 1, Math.max(0, ((x + 0.5) * sw) / dw - 0.5));
-      const x0 = Math.floor(fx), x1 = Math.min(sw - 1, x0 + 1), tx = fx - x0;
-      const a = src[y0 * sw + x0] * (1 - tx) + src[y0 * sw + x1] * tx;
-      const b = src[y1 * sw + x0] * (1 - tx) + src[y1 * sw + x1] * tx;
-      out[y * dw + x] = a * (1 - ty) + b * ty;
+      const x0 = X.i0[x], x1 = X.i1[x], tx = X.t[x];
+      const a = src[r0 + x0] + (src[r0 + x1] - src[r0 + x0]) * tx;
+      const b = src[r1 + x0] + (src[r1 + x1] - src[r1 + x0]) * tx;
+      out[y * dw + x] = a + (b - a) * ty;
     }
   }
   return out;
@@ -94,8 +105,11 @@ function boxMean(src: Float32Array, w: number, h: number, r: number): Float32Arr
   return out;
 }
 
-/** guided filter（He et al.）。src の輪郭を、灰色の手がかり画像 guide の輪郭に寄せる */
-function guidedFilter(guide: Float32Array, src: Float32Array, w: number, h: number, r: number, eps: number): Float32Array {
+/**
+ * guided filter（He et al.）の係数。src の輪郭を、灰色の手がかり画像 guide の輪郭に寄せる。
+ * 結果は a × guide + b。a・b はなめらかなので、小さく作って大きく広げてから掛けてよい（fast guided filter）
+ */
+function guidedCoef(guide: Float32Array, src: Float32Array, w: number, h: number, r: number, eps: number) {
   const n = w * h;
   const mI = boxMean(guide, w, h, r);
   const mp = boxMean(src, w, h, r);
@@ -112,11 +126,7 @@ function guidedFilter(guide: Float32Array, src: Float32Array, w: number, h: numb
     a[i] = cov / (v + eps);
     b[i] = mp[i] - a[i] * mI[i];
   }
-  const ma = boxMean(a, w, h, r);
-  const mb = boxMean(b, w, h, r);
-  const out = new Float32Array(n);
-  for (let i = 0; i < n; i++) out[i] = Math.min(1, Math.max(0, ma[i] * guide[i] + mb[i]));
-  return out;
+  return { a: boxMean(a, w, h, r), b: boxMean(b, w, h, r) };
 }
 
 /** いちばん大きい塊だけを残す（ラテの泡を肌と間違える、などを消す）。4近傍 */
@@ -167,20 +177,30 @@ function fillHoles(mask: Uint8Array, w: number, h: number): Uint8Array {
   return out;
 }
 
-/** 広げる（on=1）/ 縮める（on=0）。正方形の半径 r。行と列に分けて O(画素数×r) */
+/** 広げる（grow）/ 縮める。正方形の半径 r。行と列に分け、窓の中の数を数えるので O(画素数)（r によらない）。端の外は端の画素が続くとみなす */
 function morph(mask: Uint8Array, w: number, h: number, r: number, grow: boolean): Uint8Array {
-  const tmp = new Uint8Array(w * h);
-  const out = new Uint8Array(w * h);
   const hit = grow ? 1 : 0;
-  for (let y = 0; y < h; y++) for (let x = 0; x < w; x++) {
-    let v = 1 - hit;
-    for (let k = -r; k <= r; k++) { const xx = Math.min(w - 1, Math.max(0, x + k)); if (mask[y * w + xx] === hit) { v = hit; break; } }
-    tmp[y * w + x] = v;
+  const miss = 1 - hit;
+  const tmp = new Uint8Array(w * h);
+  for (let y = 0; y < h; y++) {
+    const o = y * w;
+    let c = 0;
+    for (let k = -r; k <= r; k++) if (mask[o + Math.min(w - 1, Math.max(0, k))] === hit) c++;
+    for (let x = 0; x < w; x++) {
+      tmp[o + x] = c > 0 ? hit : miss;
+      if (mask[o + Math.min(w - 1, x + r + 1)] === hit) c++;
+      if (mask[o + Math.max(0, x - r)] === hit) c--;
+    }
   }
-  for (let y = 0; y < h; y++) for (let x = 0; x < w; x++) {
-    let v = 1 - hit;
-    for (let k = -r; k <= r; k++) { const yy = Math.min(h - 1, Math.max(0, y + k)); if (tmp[yy * w + x] === hit) { v = hit; break; } }
-    out[y * w + x] = v;
+  const out = new Uint8Array(w * h);
+  for (let x = 0; x < w; x++) {
+    let c = 0;
+    for (let k = -r; k <= r; k++) if (tmp[Math.min(h - 1, Math.max(0, k)) * w + x] === hit) c++;
+    for (let y = 0; y < h; y++) {
+      out[y * w + x] = c > 0 ? hit : miss;
+      if (tmp[Math.min(h - 1, y + r + 1) * w + x] === hit) c++;
+      if (tmp[Math.max(0, y - r) * w + x] === hit) c--;
+    }
   }
   return out;
 }
@@ -238,6 +258,63 @@ function pushPull(rgb: Float32Array, known: Float32Array, w: number, h: number):
   return color;
 }
 
+/**
+ * 人物の手前にある物（足元の花・テーブル・カップなど）。上に人物があり、そこから写真の下の端まで人物が無い所。
+ * 2枚に分けると、ここは人物の穴になり、後ろの埋めた背景が透けて見える。人物と一緒に動かすために探す。
+ * 人物の下の端から写真の下の端までが maxRun より長い列（脚の間の背景など）は背景のまま
+ */
+function frontOf(mask: Uint8Array, w: number, h: number, maxRun: number): Uint8Array {
+  const out = new Uint8Array(w * h);
+  for (let x = 0; x < w; x++) {
+    let y = h - 1;
+    while (y >= 0 && !mask[y * w + x]) y--;
+    if (y < 0 || h - 1 - y > maxRun) continue;
+    for (let yy = y + 1; yy < h; yy++) out[yy * w + x] = 1;
+  }
+  return out;
+}
+
+/**
+ * 穴（unknown=1）を、縁から内へ1周ずつ、すでに分かっている隣（3×3）の平均で埋める（玉ねぎの皮むき）。
+ * 縁の模様（窓枠の線・木の色など）が少しずつ伸びるので、人物のすぐまわりは周りと続いて見える。
+ * 深い所は筋っぽくなるので、maxDepth 周で止め、呼び出し側で別の下地と混ぜる。戻り値は各画素の「縁からの周の数」（届かなかった所は負）
+ */
+function onionFill(rgba: Uint8Array, unknown: Uint8Array, w: number, h: number, maxDepth: number): Int32Array {
+  const depth = new Int32Array(w * h).fill(-1);
+  let front: number[] = [];
+  for (let i = 0; i < w * h; i++) if (!unknown[i]) depth[i] = 0;
+  for (let i = 0; i < w * h; i++) {
+    if (depth[i] >= 0) continue;
+    const x = i % w, y = (i - x) / w;
+    if ((x > 0 && depth[i - 1] === 0) || (x < w - 1 && depth[i + 1] === 0) || (y > 0 && depth[i - w] === 0) || (y < h - 1 && depth[i + w] === 0)) { depth[i] = -2; front.push(i); }
+  }
+  let d = 1;
+  while (front.length && d <= maxDepth) {
+    for (const i of front) depth[i] = d; // この周は、前の周までの画素だけから決める
+    for (const i of front) {
+      const x = i % w, y = (i - x) / w;
+      let r = 0, g = 0, b = 0, n = 0;
+      for (let dy = -1; dy <= 1; dy++) for (let dx = -1; dx <= 1; dx++) {
+        const xx = x + dx, yy = y + dy;
+        if (xx < 0 || yy < 0 || xx >= w || yy >= h) continue;
+        const j = yy * w + xx;
+        if (depth[j] < 0 || depth[j] >= d) continue; // まだ決まっていない（-1・-2）か、この周の画素
+        r += rgba[j * 4]; g += rgba[j * 4 + 1]; b += rgba[j * 4 + 2]; n++;
+      }
+      if (n) { rgba[i * 4] = r / n; rgba[i * 4 + 1] = g / n; rgba[i * 4 + 2] = b / n; }
+    }
+    const next: number[] = [];
+    for (const i of front) {
+      const x = i % w, y = (i - x) / w;
+      const nb = [x > 0 ? i - 1 : -1, x < w - 1 ? i + 1 : -1, y > 0 ? i - w : -1, y < h - 1 ? i + w : -1];
+      for (const j of nb) if (j >= 0 && depth[j] === -1) { depth[j] = -2; next.push(j); }
+    }
+    front = next; // -2 の印で、同じ画素は1度しか入らない
+    d++;
+  }
+  return depth;
+}
+
 // ---- Skia まわり ----
 
 function surface(Sk: S, w: number, h: number) {
@@ -284,7 +361,7 @@ export type Layers = {
 export function buildLayers(Sk: S, img: SkImage, prob: ProbMap): Layers {
   const W = img.width();
   const H = img.height();
-  // 作業する大きさ（長い辺 512px）。人物の輪郭はここで決め、描くときに元の大きさへ広げる
+  // 粗い大きさ（長い辺 512px）で人物の形を決め、細かい大きさ（長い辺 1024px）で輪郭と背景の穴を作る
   const sc = 512 / Math.max(W, H);
   const w = Math.max(8, Math.round(W * sc));
   const h = Math.max(8, Math.round(H * sc));
@@ -295,7 +372,7 @@ export function buildLayers(Sk: S, img: SkImage, prob: ProbMap): Layers {
   const gray = new Float32Array(n);
   for (let i = 0; i < n; i++) gray[i] = (0.299 * px[i * 4] + 0.587 * px[i * 4 + 1] + 0.114 * px[i * 4 + 2]) / 255;
 
-  // 1. 人物の確からしさ → はっきりさせる → いちばん大きい塊 → 輪郭を写真に寄せる
+  // 1. 人物の確からしさ → はっきりさせる → いちばん大きい塊
   const p = resizeBilinear(prob.data, prob.width, prob.height, w, h);
   const ramp = new Float32Array(n);
   const hard = new Uint8Array(n);
@@ -304,59 +381,111 @@ export function buildLayers(Sk: S, img: SkImage, prob: ProbMap): Layers {
     hard[i] = ramp[i] > 0.5 ? 1 : 0;
   }
   const person = largestComponent(hard, w, h);
-  let share = 0;
-  for (let i = 0; i < n; i++) share += person[i];
-  share /= n;
-  const near = morph(person, w, h, r, true);
+  let size = 0;
+  for (let i = 0; i < n; i++) size += person[i];
+  const share = size / n;
+  // 足元の手前の物（花・テーブルなど）は人物と一緒に動かす（背景に残すと、人物の穴から埋めた背景が見える）
+  const front = frontOf(person, w, h, Math.round(h * 0.2));
+  const body = new Uint8Array(n);
+  for (let i = 0; i < n; i++) {
+    body[i] = person[i] | front[i];
+    if (front[i]) ramp[i] = 1;
+  }
+  const near = morph(body, w, h, r, true);
   for (let i = 0; i < n; i++) if (!near[i]) ramp[i] = 0;
-  const alpha = guidedFilter(gray, ramp, w, h, r, 1e-3);
-  // 2. 内側は不透明に
-  const solid = morph(fillHoles(person, w, h), w, h, r, false);
-  for (let i = 0; i < n; i++) if (solid[i]) alpha[i] = 1;
+  // 2. 輪郭を写真に寄せる係数（粗い大きさで作り、細かい大きさで掛ける）
+  const coef = guidedCoef(gray, ramp, w, h, r, 1e-3);
+  const solid = morph(fillHoles(body, w, h), w, h, r, false);
 
-  // 3. 背景の穴（人物を少し広げた所）を、さらに縮めた画像で埋める
-  const hole = morph(Uint8Array.from(alpha, (a) => (a > 0.02 ? 1 : 0)), w, h, r * 2, true);
-  const fs = 4; // 埋める画像は作業の大きさの 1/4（長い辺 128px）
-  const fw = Math.ceil(w / fs), fh = Math.ceil(h / fs);
+  const hs = Math.min(1, 1024 / Math.max(W, H));
+  const hw = Math.max(8, Math.round(W * hs));
+  const hh = Math.max(8, Math.round(H * hs));
+  const hn = hw * hh;
+  const hpx = shrinkPixels(Sk, img, hw, hh);
+  const ca = resizeBilinear(coef.a, w, h, hw, hh);
+  const cb = resizeBilinear(coef.b, w, h, hw, hh);
+  const alpha = new Float32Array(hn);
+  const cover = new Uint8Array(hn);
+  for (let y = 0; y < hh; y++) {
+    const sy = Math.min(h - 1, Math.floor(((y + 0.5) * h) / hh)) * w;
+    for (let x = 0; x < hw; x++) {
+      const i = y * hw + x;
+      const g = (0.299 * hpx[i * 4] + 0.587 * hpx[i * 4 + 1] + 0.114 * hpx[i * 4 + 2]) / 255;
+      // 内側は不透明に（柔らかいのは外側の輪郭だけ。半透明だと動いたときに後ろが透ける）
+      const v = solid[sy + Math.min(w - 1, Math.floor(((x + 0.5) * w) / hw))] ? 1 : Math.min(1, Math.max(0, ca[i] * g + cb[i]));
+      alpha[i] = v;
+      cover[i] = v > 0.02 ? 1 : 0;
+    }
+  }
+
+  // 3. 背景の穴（人物を少しだけ広げた所）。広げすぎると、まわりの本物の背景まで消える
+  const hr = Math.max(2, Math.round((r * hw) / w));
+  const hole = morph(cover, hw, hh, hr, true);
+  // 穴を周りの色で埋める（push-pull、細かい大きさの半分で）。穴のすぐ外は人物の色（髪の毛先など）が混ざっていることが
+  // あるので、そこも「分からない所」として扱い、少し離れた本物の背景の色から埋める
+  const fs = 2;
+  const fw = Math.ceil(hw / fs), fh = Math.ceil(hh / fs);
   const fpx = shrinkPixels(Sk, img, fw, fh);
+  const ring = morph(hole, hw, hh, hr, true);
   const frgb = new Float32Array(fw * fh * 3);
   const known = new Float32Array(fw * fh);
   for (let y = 0; y < fh; y++) for (let x = 0; x < fw; x++) {
     let any = 0;
     for (let dy = 0; dy < fs; dy++) for (let dx = 0; dx < fs; dx++) {
-      const yy = Math.min(h - 1, y * fs + dy), xx = Math.min(w - 1, x * fs + dx);
-      any |= hole[yy * w + xx];
+      const yy = Math.min(hh - 1, y * fs + dy), xx = Math.min(hw - 1, x * fs + dx);
+      any |= ring[yy * hw + xx];
     }
     const i = y * fw + x;
     known[i] = any ? 0 : 1;
     for (let c = 0; c < 3; c++) frgb[i * 3 + c] = fpx[i * 4 + c] / 255;
   }
   const filled = pushPull(frgb, known, fw, fh);
-  // 埋めた色を作業の大きさに広げて、なめらかにぼかす（Skia のぼかしは、縮小画像を広げて描くときに効かない環境があるため JS で）
-  const fillRGBA = new Uint8Array(n * 4);
-  for (let c = 0; c < 3; c++) {
+  // 人物のすぐまわり（動いたときに見える帯）は玉ねぎの皮むきで縁の模様を伸ばし、深い所は push-pull の色へ移す
+  const fillRGBA = hpx.slice();
+  const band = Math.max(4, Math.round(0.04 * Math.min(hw, hh)));
+  const depthMap = onionFill(fillRGBA, ring, hw, hh, 2 * band);
+  const soft = [0, 1, 2].map((c) => {
     const ch = new Float32Array(fw * fh);
     for (let i = 0; i < fw * fh; i++) ch[i] = filled[i * 3 + c];
-    let up = resizeBilinear(ch, fw, fh, w, h);
-    up = boxMean(boxMean(up, w, h, fs * 2), w, h, fs * 2);
-    for (let i = 0; i < n; i++) fillRGBA[i * 4 + c] = Math.round(Math.min(1, Math.max(0, up[i])) * 255);
+    return boxMean(ch, fw, fh, 1);
+  });
+  const X = bilinearTable(fw, hw), Y = bilinearTable(fh, hh);
+  for (let y = 0; y < hh; y++) {
+    const r0 = Y.i0[y] * fw, r1 = Y.i1[y] * fw, ty = Y.t[y];
+    for (let x = 0; x < hw; x++) {
+      const i = y * hw + x;
+      fillRGBA[i * 4 + 3] = 255;
+      if (!ring[i]) continue;
+      const t = depthMap[i] < 0 ? 1 : Math.min(1, Math.max(0, depthMap[i] / band - 1)); // 帯の幅までは皮むき、その倍で push-pull
+      if (t === 0) continue;
+      const x0 = X.i0[x], x1 = X.i1[x], tx = X.t[x];
+      for (let c = 0; c < 3; c++) {
+        const f = soft[c];
+        const a = f[r0 + x0] + (f[r0 + x1] - f[r0 + x0]) * tx;
+        const b = f[r1 + x0] + (f[r1 + x1] - f[r1 + x0]) * tx;
+        const v = Math.min(1, Math.max(0, a + (b - a) * ty)) * 255;
+        fillRGBA[i * 4 + c] = Math.round((1 - t) * fillRGBA[i * 4 + c] + t * v);
+      }
+    }
   }
-  for (let i = 0; i < n; i++) fillRGBA[i * 4 + 3] = 255;
-  const fillImg = Sk.Image.MakeImage({ width: w, height: h, colorType: COLOR_RGBA8888, alphaType: ALPHA_UNPREMUL }, Sk.Data.fromBytes(fillRGBA), w * 4);
+  const fillImg = Sk.Image.MakeImage({ width: hw, height: hh, colorType: COLOR_RGBA8888, alphaType: ALPHA_UNPREMUL }, Sk.Data.fromBytes(fillRGBA), hw * 4);
   if (!fillImg) throw new Error('fill');
-  const holeImg = alphaImage(Sk, boxMean(Float32Array.from(hole), w, h, r), w, h);
-  const alphaImg = alphaImage(Sk, alpha, w, h);
+  const holeF = new Float32Array(hn);
+  for (let i = 0; i < hn; i++) holeF[i] = hole[i];
+  const holeImg = alphaImage(Sk, holeF, hw, hh); // 元の大きさへ広げるときの線形補間で、境目は少しなめらかになる
+  const alphaImg = alphaImage(Sk, alpha, hw, hh);
 
   const full = Sk.XYWHRect(0, 0, W, H);
-  // 背景: 埋めた色（ぼかして広げる）の上に、穴の外だけ元の写真を重ねる
+  const hiRect = Sk.XYWHRect(0, 0, hw, hh);
+  // 背景: 埋めた画像の上に、穴の外だけ元の写真を重ねる
   const bs = surface(Sk, W, H);
   const bc = bs.getCanvas();
-  bc.drawImageRectOptions(fillImg, Sk.XYWHRect(0, 0, w, h), full, FILTER_LINEAR, MIPMAP_NONE, null);
+  bc.drawImageRectOptions(fillImg, hiRect, full, FILTER_LINEAR, MIPMAP_NONE, null);
   bc.saveLayer();
   bc.drawImage(img, 0, 0);
   const out = Sk.Paint();
   out.setBlendMode(BLEND_DST_OUT);
-  bc.drawImageRectOptions(holeImg, Sk.XYWHRect(0, 0, w, h), full, FILTER_LINEAR, MIPMAP_NONE, out);
+  bc.drawImageRectOptions(holeImg, hiRect, full, FILTER_LINEAR, MIPMAP_NONE, out);
   bc.restore();
   const background = snapshot(bs);
 
@@ -367,7 +496,7 @@ export function buildLayers(Sk: S, img: SkImage, prob: ProbMap): Layers {
   pc.drawImage(img, 0, 0);
   const inP = Sk.Paint();
   inP.setBlendMode(BLEND_DST_IN);
-  pc.drawImageRectOptions(alphaImg, Sk.XYWHRect(0, 0, w, h), full, FILTER_LINEAR, MIPMAP_NONE, inP);
+  pc.drawImageRectOptions(alphaImg, hiRect, full, FILTER_LINEAR, MIPMAP_NONE, inP);
   pc.restore();
   const personImg = snapshot(ps);
 
