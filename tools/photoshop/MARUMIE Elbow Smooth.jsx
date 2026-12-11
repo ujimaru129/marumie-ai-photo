@@ -1,8 +1,8 @@
 ﻿#target photoshop
 // MARUMIE Elbow Smooth：ひじ・ひざのカサカサ（細かいしわ、粉をふいたような白っぽい粒）をなめらかにする。
 // 仕組み（周波数分離）：
-//   Smooth（しわを消した肌） … 人物だけを切り抜いた絵をぼかしたもの（半径＝長辺の0.5%）。カサカサのしわが消える
-//   Grain（細かい粒）        … ごく細かい粒（半径＝長辺の0.05%より細かいもの）を 55% だけ戻す。のっぺりしないように
+//   Smooth（しわを消した肌） … 人物だけを切り抜いた絵をぼかしたもの（半径＝長辺の0.3%）。カサカサのしわが消える
+//   Grain（細かい粒）        … ごく細かい粒（半径＝長辺の0.05%より細かいもの）を 80% 戻す。のっぺりしないように
 //   Brighten（くすみ）        … ひじの黒ずみを少し明るくするトーンカーブ。最初はオフ
 // カサカサはひじの輪郭ぎりぎりにあることが多いので、輪郭はよけずに、
 // 「被写体を選択」で人物だけを切り抜いてからぼかす（背景の色が肌ににじまない）。
@@ -20,7 +20,7 @@ function marumieElbow() {
   try {
     var w = doc.width.as('px'), h = doc.height.as('px'), r = Math.max(w, h);
     var tex = Math.max(1, r * 0.0005);                 // これより細かいもの（ごく細かい粒）は半分残す
-    var big = Math.max(tex * 4, r * 0.005);             // カサカサのしわの大きさ。これを消す
+    var big = Math.max(tex * 4, r * 0.003);             // カサカサのしわの大きさ。これを消す
 
     doc.activeLayer = doc.layers[0];
     group = doc.layerSets.add();
@@ -41,6 +41,16 @@ function marumieElbow() {
     subj = doc.channels.add();
     subj.name = 'MARUMIE tmp subject';
     doc.selection.store(subj);
+    // 人物の境目のぼけた所（半透明）をくっきりさせる。境目より外（背景）には効かない
+    doc.activeChannels = [subj];
+    var lv = new ActionDescriptor(), la = new ActionList(), lo = new ActionDescriptor(), lr = new ActionReference(), li = new ActionList();
+    lr.putEnumerated(cTID('Chnl'), cTID('Chnl'), cTID('Cmps'));
+    lo.putReference(cTID('Chnl'), lr);
+    li.putInteger(100); li.putInteger(156);
+    lo.putList(cTID('Inpt'), li);
+    la.putObject(cTID('LvlA'), lo);
+    lv.putList(cTID('Adjs'), la);
+    executeAction(cTID('Lvls'), lv, DialogModes.NO);
     doc.activeChannels = doc.componentChannels;
     // 人物の外を消す
     doc.selection.invert();
@@ -58,7 +68,7 @@ function marumieElbow() {
     doc.activeLayer = texl;
     applyImage(texl, 'MARUMIE_tmp_blur', true);
     texl.blendMode = BlendMode.LINEARLIGHT;
-    texl.opacity = 55;   // 0 にすると つるつる、100 にすると細かい粒が全部戻る
+    texl.opacity = 80;   // 0 にすると つるつる、100 にすると細かい粒が全部戻る
     tb.remove();
 
     // 人物の範囲だけに効くマスク
