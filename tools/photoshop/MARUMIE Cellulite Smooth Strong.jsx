@@ -1,13 +1,14 @@
 ﻿#target photoshop
-// MARUMIE Cellulite Smooth：脚のセルライトなど、肌表面の凹凸（影のボコボコ）をならす。
-// 仕組み（周波数分離）：
-//   見えている絵を 2 枚にコピーし、
-//   Texture … 細かい質感（毛穴・肌のきめ）だけを取り出した層（リニアライト）
-//   Smooth  … 質感を抜いた明るさ・色の層に「ぼかし（表面）」をかけ、凹凸の影だけをならした層
-//   を重ねると、質感はそのままで凹凸だけが消える。
+// MARUMIE Cellulite Smooth：脚・腕のセルライトなど、肌表面の凹凸（影のボコボコ）をならす。
+// 仕組み（3つの大きさに分ける周波数分離）：
+//   Texture（質感）   … 毛穴・肌のきめなど、いちばん細かいもの。そのまま残す（リニアライト）
+//   凹凸（セルライト） … 中くらいの大きさの影のボコボコ。これを消す
+//   Shape（形と陰影） … 脚・腕の丸みの陰影など、大きな明るさの変化。そのまま残す
+//   見えている絵を大きくぼかした Shape に Texture を重ねると、中くらいの凹凸だけが消える。
+//   R・G・B を同じようにぼかすので、影の色だけが残って赤くなる、ということが起きない。
+// 輪郭（脚と服・背景の境目）の近くは、ぼかすと暗い色がにじむので、自動でよける（Edge protect のマスク）。
 // 最後に全体を隠すマスク（黒）を付けるので、白の柔らかいブラシで、直したい所だけなでる。
 // 強すぎたらグループの不透明度を下げる。元の写真は触らない。
-
 
 function marumieCellulite(LEVEL, LABEL) {
   if (!app.documents.length) { alert('写真を開いてから実行してください'); return; }
@@ -17,79 +18,103 @@ function marumieCellulite(LEVEL, LABEL) {
   app.preferences.rulerUnits = Units.PIXELS;
   var cTID = function (s) { return app.charIDToTypeID(s); };
   var sTID = function (s) { return app.stringIDToTypeID(s); };
+  var group, inner;
   try {
     var w = doc.width.as('px'), h = doc.height.as('px'), r = Math.max(w, h);
-    var tex = Math.max(2, r * 0.0012);                         // これより細かいものは「質感」として残す
-    var rad = Math.round(Math.min(100, Math.max(6, r * LEVEL.rad)));  // 凹凸をならす範囲
-    var thr = LEVEL.thr;                                        // これ以上の明るさの差（脚と背景の境目など）は残す
+    var tex = Math.max(2, r * 0.0012);                 // これより細かいものは「質感」として残す
+    var big = Math.max(tex * 3, r * LEVEL.big);         // これより小さい凹凸を消す（大きい陰影は残す）
 
     doc.activeLayer = doc.layers[0];
-    var group = doc.layerSets.add();
+    group = doc.layerSets.add();
     group.name = 'MARUMIE Cellulite Smooth（' + LABEL + '）';
     if (group.parent.typename == 'LayerSet') group.move(doc.layers[0], ElementPlacement.PLACEBEFORE);
+    inner = group.layerSets.add();
+    inner.name = 'Edge protect（輪郭は自動でよける）';
 
-    var low = stamp('Smooth（なめらか）');
-    var high = stamp('Texture（質感）');
-    high.move(low, ElementPlacement.PLACEBEFORE);
+    // 先に、見えている絵のコピーを全部作る（加工前なので、どれも元の絵と同じ）
+    var shape = stamp(inner, 'Shape（形と陰影）');
+    var texl = stamp(inner, 'Texture（質感）');
+    var tb = stamp(inner, 'MARUMIE_tmp_blur');
+    var e = stamp(inner, 'MARUMIE_tmp_edge');
+    var e2 = stamp(inner, 'MARUMIE_tmp_edge2');
 
-    // Smooth：質感を抜く
-    low.applyGaussianBlur(tex);
-    // Texture：元 − Smooth（質感だけ）
-    doc.activeLayer = high;
-    applyImageFrom(low.name);
-    high.blendMode = BlendMode.LINEARLIGHT;
-    // Smooth：凹凸の影をならす（境目は残る「ぼかし（表面）」）
-    doc.activeLayer = low;
-    var d = new ActionDescriptor();
-    d.putUnitDouble(cTID('Rds '), cTID('#Pxl'), rad);
-    d.putInteger(cTID('Thsh'), thr);
-    executeAction(sTID('surfaceBlur'), d, DialogModes.NO);
-    // 「ぼかし（表面）」は R・G・B を別々に判定するので、色によってならし方がずれて赤い粒が出ることがある。
-    // 直後に「フェード」で描画モードを輝度にして、明るさだけをならす（色はそのまま）。
-    var f = new ActionDescriptor();
-    f.putUnitDouble(cTID('Opct'), cTID('#Prc'), 100);
-    f.putEnumerated(cTID('Md  '), cTID('BlnM'), cTID('Lmns'));
-    executeAction(cTID('Fade'), f, DialogModes.NO);
+    // Texture = 元 − 少しぼかした元
+    tb.applyGaussianBlur(tex);
+    doc.activeLayer = texl;
+    applyImage(texl, 'MARUMIE_tmp_blur', true);
+    texl.blendMode = BlendMode.LINEARLIGHT;
+    tb.remove();
 
-    // グループに全部隠すマスク → 白ブラシでなでた所だけ効く
+    // Shape = 大きくぼかした元
+    shape.applyGaussianBlur(big);
+
+    // 輪郭よけのマスク：元と大きくぼかした元の差が大きい所（はっきりした境目）とその周りを黒に
+    e2.applyGaussianBlur(big);
+    e2.move(e, ElementPlacement.PLACEBEFORE);
+    e2.blendMode = BlendMode.DIFFERENCE;
+    e2.merge();
+    e = layerByName(inner, 'MARUMIE_tmp_edge');
+    e.desaturate();
+    e.adjustLevels(10, 40, 1.0, 0, 255);
+    e.applyMaximum(Math.min(500, Math.max(1, big * 0.6)));
+    e.applyGaussianBlur(Math.max(1, big * 0.5));
+    e.invert();
+    // 並び：Texture が上、Shape が下
+    texl.move(shape, ElementPlacement.PLACEBEFORE);
+    e.visible = false;
+
+    doc.activeLayer = inner;
+    makeMask('RvlA');
+    applyImage(null, 'MARUMIE_tmp_edge', false);
+    e.remove();
+
+    // 外のグループに全部隠すマスク → 白ブラシでなでた所だけ効く
     doc.activeLayer = group;
-    var m = new ActionDescriptor(), mr = new ActionReference();
-    m.putClass(cTID('Nw  '), cTID('Chnl'));
-    mr.putEnumerated(cTID('Chnl'), cTID('Chnl'), cTID('Msk '));
-    m.putReference(cTID('At  '), mr);
-    m.putEnumerated(cTID('Usng'), cTID('UsrM'), cTID('HdAl'));
-    executeAction(cTID('Mk  '), m, DialogModes.NO);
+    makeMask('HdAl');
 
-    // 白・ブラシにしておく
     var white = new SolidColor(); white.rgb.red = white.rgb.green = white.rgb.blue = 255;
     app.foregroundColor = white;
-    try { var b = new ActionDescriptor(), br = new ActionReference(); br.putClass(cTID('PbTl')); b.putReference(cTID('null'), br); executeAction(cTID('slct'), b, DialogModes.NO); } catch (e2) {}
-  } catch (e) {
-    alert('MARUMIE Cellulite Smooth でエラー: ' + e);
+    try { var b = new ActionDescriptor(), br = new ActionReference(); br.putClass(cTID('PbTl')); b.putReference(cTID('null'), br); executeAction(cTID('slct'), b, DialogModes.NO); } catch (e2x) {}
+  } catch (err) {
+    alert('MARUMIE Cellulite Smooth でエラー: ' + err + '（' + err.line + '行目）');
   } finally {
     app.preferences.rulerUnits = units;
   }
 
-  // 見えている絵をグループの中に新しいレイヤーとしてコピー
-  function stamp(name) {
+  function stamp(parent, name) {
     doc.selection.selectAll();
     doc.selection.copy(true);
     doc.selection.deselect();
-    doc.activeLayer = group;
+    doc.activeLayer = parent;
     doc.paste();
     var l = doc.activeLayer;
-    try { l.move(group, ElementPlacement.INSIDE); } catch (e1) {}
+    try { if (l.parent != parent) l.move(parent, ElementPlacement.INSIDE); } catch (e1) {}
     l.translate(-l.bounds[0].as('px'), -l.bounds[1].as('px'));
     l.name = name;
     return l;
   }
-  // 選んでいるレイヤー − 指定レイヤー（8bit：減算 スケール2 オフセット128 / 16bit：反転して加算）
-  function applyImageFrom(srcName) {
+  function layerByName(parent, name) {
+    for (var i = 0; i < parent.layers.length; i++) if (parent.layers[i].name == name) return parent.layers[i];
+    return parent.layers[0];
+  }
+  function makeMask(how) {
+    var m = new ActionDescriptor(), mr = new ActionReference();
+    m.putClass(cTID('Nw  '), cTID('Chnl'));
+    mr.putEnumerated(cTID('Chnl'), cTID('Chnl'), cTID('Msk '));
+    m.putReference(cTID('At  '), mr);
+    m.putEnumerated(cTID('Usng'), cTID('UsrM'), cTID(how));
+    executeAction(cTID('Mk  '), m, DialogModes.NO);
+  }
+  // subtract=true：選んでいるレイヤー − 指定レイヤー（8bit：減算 スケール2 オフセット128 / 16bit：反転して加算）
+  // subtract=false：指定レイヤーをそのまま（選んでいるマスクへ）写す
+  function applyImage(target, srcName, subtract) {
     var d = new ActionDescriptor(), c = new ActionDescriptor(), ref = new ActionReference();
     ref.putEnumerated(cTID('Chnl'), cTID('Chnl'), cTID('RGB '));
     ref.putName(cTID('Lyr '), srcName);
     c.putReference(cTID('T   '), ref);
-    if (doc.bitsPerChannel == BitsPerChannelType.EIGHT) {
+    if (!subtract) {
+      c.putEnumerated(cTID('Clcl'), cTID('Clcn'), cTID('Nrml'));
+    } else if (doc.bitsPerChannel == BitsPerChannelType.EIGHT) {
       c.putEnumerated(cTID('Clcl'), cTID('Clcn'), cTID('Sbtr'));
       c.putDouble(cTID('Scl '), 2);
       c.putInteger(cTID('Ofst'), 128);
@@ -104,4 +129,4 @@ function marumieCellulite(LEVEL, LABEL) {
   }
 }
 
-marumieCellulite({ rad: 0.015, thr: 30 }, '強');
+marumieCellulite({ big: 0.016 }, '強');
