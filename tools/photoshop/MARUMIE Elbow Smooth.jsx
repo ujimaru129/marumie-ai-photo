@@ -44,7 +44,8 @@ function marumieElbow() {
     // 人物の境目のぼけた所（半透明）をくっきりさせる。境目より外（背景）には効かない
     doc.activeChannels = [subj];
     var lv = new ActionDescriptor(), la = new ActionList(), lo = new ActionDescriptor(), lr = new ActionReference(), li = new ActionList();
-    lr.putEnumerated(cTID('Chnl'), cTID('Chnl'), cTID('Cmps'));
+    lv.putEnumerated(sTID('presetKind'), sTID('presetKindType'), sTID('presetKindCustom'));
+    lr.putEnumerated(cTID('Chnl'), cTID('Ordn'), cTID('Trgt'));
     lo.putReference(cTID('Chnl'), lr);
     li.putInteger(100); li.putInteger(156);
     lo.putList(cTID('Inpt'), li);
