@@ -1,0 +1,219 @@
+﻿// MARUMIE_lib.jsxinc：MARUMIE のレタッチ用スクリプトで共通に使う部品。
+// 各 .jsx の先頭で #include して使う（このファイルは同じフォルダに置いておくこと）。
+
+var M = {};
+M.c = function (s) { return app.charIDToTypeID(s); };
+M.s = function (s) { return app.stringIDToTypeID(s); };
+
+// 開いている RGB の写真を返す（なければメッセージを出して null）
+M.doc = function () {
+  if (!app.documents.length) { alert('写真を開いてから実行してください'); return null; }
+  var d = app.activeDocument;
+  if (d.mode != DocumentMode.RGB) { alert('RGB の写真で実行してください（イメージ > モード > RGB カラー）'); return null; }
+  return d;
+};
+M.long = function (doc) { return Math.max(doc.width.as('px'), doc.height.as('px')); };
+M.hasSelection = function (doc) { try { doc.selection.bounds; return true; } catch (e) { return false; } };
+
+// いちばん上にグループを作る
+M.topGroup = function (doc, name) {
+  doc.activeLayer = doc.layers[0];
+  var g = doc.layerSets.add();
+  g.name = name;
+  if (g.parent.typename == 'LayerSet') g.move(doc.layers[0], ElementPlacement.PLACEBEFORE);
+  return g;
+};
+
+// 見えている絵を parent の中に新しいレイヤーとしてコピー
+M.stamp = function (doc, parent, name) {
+  doc.selection.selectAll();
+  doc.selection.copy(true);
+  doc.selection.deselect();
+  doc.activeLayer = parent;
+  doc.paste();
+  var l = doc.activeLayer;
+  try { if (l.parent != parent) l.move(parent, ElementPlacement.INSIDE); } catch (e) {}
+  l.translate(-l.bounds[0].as('px'), -l.bounds[1].as('px'));
+  l.name = name;
+  return l;
+};
+
+// 選んでいるレイヤーにマスクを付ける（how: 'HdAl' 全部隠す / 'RvlA' 全部見せる / 'RvlS' 選択範囲を見せる）
+M.mask = function (how) {
+  var m = new ActionDescriptor(), mr = new ActionReference();
+  m.putClass(M.c('Nw  '), M.c('Chnl'));
+  mr.putEnumerated(M.c('Chnl'), M.c('Chnl'), M.c('Msk '));
+  m.putReference(M.c('At  '), mr);
+  m.putEnumerated(M.c('Usng'), M.c('UsrM'), M.c(how));
+  executeAction(M.c('Mk  '), m, DialogModes.NO);
+};
+// 選んでいるレイヤーのマスクを編集対象にする
+M.selectMask = function () {
+  var d = new ActionDescriptor(), r = new ActionReference();
+  r.putEnumerated(M.c('Chnl'), M.c('Chnl'), M.c('Msk '));
+  d.putReference(M.c('null'), r);
+  d.putBoolean(M.c('MkVs'), false);
+  executeAction(M.c('slct'), d, DialogModes.NO);
+};
+// 選んでいるレイヤーのマスクを反転（白 → 黒＝全部隠す）
+M.invertMask = function () { M.selectMask(); executeAction(M.c('Invr'), undefined, DialogModes.NO); };
+
+// 前景色を白にしてブラシを選ぶ
+M.whiteBrush = function () {
+  var w = new SolidColor(); w.rgb.red = w.rgb.green = w.rgb.blue = 255;
+  app.foregroundColor = w;
+  try { var b = new ActionDescriptor(), br = new ActionReference(); br.putClass(M.c('PbTl')); b.putReference(M.c('null'), br); executeAction(M.c('slct'), b, DialogModes.NO); } catch (e) {}
+};
+
+// subtract=true：選んでいるレイヤー − 指定レイヤー（8bit：減算 スケール2 オフセット128 / 16bit：反転して加算）
+M.applyImage = function (doc, srcName, subtract) {
+  var d = new ActionDescriptor(), c = new ActionDescriptor(), ref = new ActionReference();
+  ref.putEnumerated(M.c('Chnl'), M.c('Chnl'), M.c('RGB '));
+  ref.putName(M.c('Lyr '), srcName);
+  c.putReference(M.c('T   '), ref);
+  if (!subtract) {
+    c.putEnumerated(M.c('Clcl'), M.c('Clcn'), M.c('Nrml'));
+  } else if (doc.bitsPerChannel == BitsPerChannelType.EIGHT) {
+    c.putEnumerated(M.c('Clcl'), M.c('Clcn'), M.c('Sbtr'));
+    c.putDouble(M.c('Scl '), 2);
+    c.putInteger(M.c('Ofst'), 128);
+  } else {
+    c.putBoolean(M.c('Invr'), true);
+    c.putEnumerated(M.c('Clcl'), M.c('Clcn'), M.c('Add '));
+    c.putDouble(M.c('Scl '), 2);
+    c.putInteger(M.c('Ofst'), 0);
+  }
+  d.putObject(M.c('With'), M.c('Clcl'), c);
+  executeAction(M.c('AppI'), d, DialogModes.NO);
+};
+
+// 今の選択範囲を一時チャンネルに保存（保存後は RGB を選び直す。選んだままだとコピーなどが失敗する）
+M.storeSelection = function (doc) {
+  var ch = doc.channels.add();
+  ch.name = 'MARUMIE tmp area';
+  doc.selection.store(ch);
+  doc.activeChannels = doc.componentChannels;
+  return ch;
+};
+// チャンネルの半透明（ぼけた境目）をくっきりさせる
+M.harden = function (doc, ch) {
+  doc.activeChannels = [ch];
+  var lv = new ActionDescriptor(), la = new ActionList(), lo = new ActionDescriptor(), lr = new ActionReference(), li = new ActionList();
+  lv.putEnumerated(M.s('presetKind'), M.s('presetKindType'), M.s('presetKindCustom'));
+  lr.putEnumerated(M.c('Chnl'), M.c('Ordn'), M.c('Trgt'));
+  lo.putReference(M.c('Chnl'), lr);
+  li.putInteger(100); li.putInteger(156);
+  lo.putList(M.c('Inpt'), li);
+  la.putObject(M.c('LvlA'), lo);
+  lv.putList(M.c('Adjs'), la);
+  executeAction(M.c('Lvls'), lv, DialogModes.NO);
+  doc.activeChannels = doc.componentChannels;
+};
+// 「被写体を選択」で人物の範囲を一時チャンネルに（失敗したら null）
+M.subject = function (doc, layer) {
+  try {
+    doc.activeLayer = layer;
+    var sd = new ActionDescriptor();
+    sd.putBoolean(M.s('sampleAllLayers'), false);
+    executeAction(M.s('autoCutout'), sd, DialogModes.NO);
+    if (!M.hasSelection(doc)) return null;
+  } catch (e) { return null; }
+  var ch = M.storeSelection(doc);
+  M.harden(doc, ch);
+  doc.selection.deselect();
+  return ch;
+};
+
+// 透明のあるレイヤーをぼかすと、色は中身だけで平均される（外の透明は混ざらない）。
+// 端が半透明になるので、同じものを重ねて不透明に近づける（色は変わらない）
+M.blurSolid = function (src, radius, name) {
+  var l = src.duplicate();
+  l.name = name;
+  l.applyGaussianBlur(radius);
+  for (var i = 0; i < 4; i++) { var d = l.duplicate(); l = d.merge(); }
+  l.name = name;
+  return l;
+};
+
+// 調整レイヤーを parent（グループ）の中、いちばん上に作る。make は executeAction の中身を作る関数
+M.adjustIn = function (doc, parent, typeID, adjDesc, name) {
+  var tmp = parent.artLayers.add();
+  doc.activeLayer = tmp;
+  var cd = new ActionDescriptor(), cr = new ActionReference(), cl = new ActionDescriptor();
+  cr.putClass(M.c('AdjL')); cd.putReference(M.c('null'), cr);
+  cl.putObject(M.c('Type'), typeID, adjDesc);
+  cd.putObject(M.c('Usng'), M.c('AdjL'), cl);
+  executeAction(M.c('Mk  '), cd, DialogModes.NO);
+  var a = doc.activeLayer;
+  tmp.remove();
+  a.name = name;
+  return a;
+};
+// トーンカーブの中身（points：[[入力,出力],...]）
+M.curvesDesc = function (points) {
+  var crv = new ActionDescriptor(), lst = new ActionList(), one = new ActionDescriptor(), chr = new ActionReference(), pts = new ActionList();
+  chr.putEnumerated(M.c('Chnl'), M.c('Chnl'), M.c('Cmps'));
+  one.putReference(M.c('Chnl'), chr);
+  for (var i = 0; i < points.length; i++) { var p = new ActionDescriptor(); p.putDouble(M.c('Hrzn'), points[i][0]); p.putDouble(M.c('Vrtc'), points[i][1]); pts.putObject(M.c('Pnt '), p); }
+  one.putList(M.c('Crv '), pts);
+  lst.putObject(M.c('CrvA'), one);
+  crv.putList(M.c('Adjs'), lst);
+  return crv;
+};
+M.curvesIn = function (doc, parent, points, name) { return M.adjustIn(doc, parent, M.c('Crvs'), M.curvesDesc(points), name); };
+
+// 周波数分離でなめらかにする（Cellulite / Fabric で使う）
+// o: name, innerName, smoothName, texName, tex（長辺に対する割合）, big, grain（%）,
+//    area: 'subject'（被写体を選択）か 'selection'（今の選択範囲）, hide（全部隠すマスクを付けて白ブラシにする）
+M.smoothCut = function (doc, o) {
+  var units = app.preferences.rulerUnits;
+  app.preferences.rulerUnits = Units.PIXELS;
+  var ch = null, group = null;
+  try {
+    var r = M.long(doc);
+    var tex = Math.max(1, r * o.tex), big = Math.max(tex * 3, r * o.big);
+    if (o.area == 'selection') ch = M.storeSelection(doc);
+    group = M.topGroup(doc, o.name);
+    var inner = group.layerSets.add();
+    inner.name = o.innerName;
+    var texl = M.stamp(doc, inner, o.texName);
+    var cut = M.stamp(doc, inner, 'MARUMIE_tmp_cut');
+    if (o.area == 'subject') {
+      ch = M.subject(doc, cut);
+      if (!ch) { group.remove(); group = null; alert('「被写体を選択」で人物を選べませんでした。'); return null; }
+    }
+    // 範囲の外を消す
+    doc.selection.load(ch);
+    doc.selection.invert();
+    doc.activeLayer = cut;
+    doc.selection.clear();
+    doc.selection.deselect();
+    // 範囲の中だけでぼかす
+    var smooth = M.blurSolid(cut, big, o.smoothName);
+    var tb = M.blurSolid(cut, tex, 'MARUMIE_tmp_blur');
+    cut.remove();
+    smooth.move(texl, ElementPlacement.PLACEAFTER);
+    // 質感 = 元 − 少しぼかしたもの
+    doc.activeLayer = texl;
+    M.applyImage(doc, 'MARUMIE_tmp_blur', true);
+    texl.blendMode = BlendMode.LINEARLIGHT;
+    texl.opacity = o.grain;
+    tb.remove();
+    // 範囲の中だけに効くマスク
+    doc.activeLayer = inner;
+    doc.selection.load(ch);
+    M.mask('RvlS');
+    doc.selection.deselect();
+    ch.remove(); ch = null;
+    doc.activeChannels = doc.componentChannels;
+    doc.activeLayer = group;
+    if (o.hide) { M.mask('HdAl'); M.whiteBrush(); }
+    return group;
+  } catch (err) {
+    if (ch) try { ch.remove(); } catch (e1) {}
+    alert(o.name + ' でエラー: ' + err + '（' + err.line + '行目）');
+    return null;
+  } finally {
+    app.preferences.rulerUnits = units;
+  }
+};
