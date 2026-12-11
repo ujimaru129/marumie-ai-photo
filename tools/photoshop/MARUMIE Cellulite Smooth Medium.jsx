@@ -48,8 +48,10 @@ function marumieCellulite(LEVEL, LABEL) {
     // Shape = 大きくぼかした元
     shape.applyGaussianBlur(big);
 
-    // 輪郭よけのマスク：元と大きくぼかした元の差が大きい所（はっきりした境目）とその周りを黒に
-    e2.applyGaussianBlur(big);
+    // 輪郭よけのマスク：はっきりした境目（脚と服・背景など）とその周りを黒に。
+    // 少しぼかした絵と大きくぼかした絵の差で見るので、しわや凹凸そのものは「境目」とみなさない
+    e.applyGaussianBlur(big * 0.7);
+    e2.applyGaussianBlur(big * 3);
     e2.move(e, ElementPlacement.PLACEBEFORE);
     e2.blendMode = BlendMode.DIFFERENCE;
     e2.merge();
