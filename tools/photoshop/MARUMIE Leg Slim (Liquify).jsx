@@ -25,6 +25,7 @@
     tmp = doc.channels.add();
     tmp.name = 'MARUMIE tmp';
     doc.selection.store(tmp);
+    doc.activeChannels = doc.componentChannels;   // 作ったチャンネルが選ばれたままだとコピーできない
     doc.activeLayer = doc.layers[0];
     doc.selection.selectAll();
     doc.selection.copy(true);
