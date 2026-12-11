@@ -26,6 +26,7 @@ function marumieCellulite(LEVEL, LABEL) {
     doc.activeLayer = doc.layers[0];
     var group = doc.layerSets.add();
     group.name = 'MARUMIE Cellulite Smooth（' + LABEL + '）';
+    if (group.parent.typename == 'LayerSet') group.move(doc.layers[0], ElementPlacement.PLACEBEFORE);
 
     var low = stamp('Smooth（なめらか）');
     var high = stamp('Texture（質感）');
@@ -97,4 +98,4 @@ function marumieCellulite(LEVEL, LABEL) {
   }
 }
 
-marumieCellulite({ rad: 0.015, thr: 18 }, '強');
+marumieCellulite({ rad: 0.015, thr: 30 }, '強');

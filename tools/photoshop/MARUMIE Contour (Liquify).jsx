@@ -14,6 +14,7 @@
   doc.selection.deselect();
   doc.paste();
   var l = doc.activeLayer;
+  if (l.parent.typename == 'LayerSet') l.move(doc.layers[0], ElementPlacement.PLACEBEFORE);   // グループの中に入ったら、いちばん上へ出す
   l.translate(-l.bounds[0].as('px'), -l.bounds[1].as('px'));
   l.name = 'MARUMIE Contour（ゆがみ）';
   try {
