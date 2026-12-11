@@ -3,7 +3,7 @@
 // 仕組み（周波数分離）：
 //   Smooth（しわを消した肌） … 人物だけを切り抜いた絵をぼかしたもの（半径＝長辺の0.3%）。カサカサのしわが消える
 //   Grain（細かい粒）        … ごく細かい粒（半径＝長辺の0.025%より細かいもの）を 60% 戻す。のっぺりしないように
-//   Brighten（くすみ）        … ひじの黒ずみを少し明るくするトーンカーブ。最初はオフ
+//   Shadow Lift（影だけ明るく）… 暗い所だけを少し明るくするトーンカーブ（描画モード：輝度）
 // カサカサはひじの輪郭ぎりぎりにあることが多いので、輪郭はよけずに、
 // 「被写体を選択」で人物だけを切り抜いてからぼかす（背景の色が肌ににじまない）。
 // 最後に全体を隠すマスク（黒）を付けるので、白の柔らかいブラシで、カサカサの所だけなでる。
@@ -81,14 +81,14 @@ function marumieElbow() {
     subj.remove(); subj = null;
     doc.activeChannels = doc.componentChannels;
 
-    // くすみ（ひじの黒ずみ）を明るくするトーンカーブ。最初はオフ。目のアイコンで表示すると効く
+    // 影（ひじの黒ずみ）だけを少し明るくするトーンカーブ。不要なら目のアイコンでオフ、強さは不透明度で
     doc.activeLayer = texl;
     var cd = new ActionDescriptor(), cr = new ActionReference(), cl = new ActionDescriptor(), ad = new ActionDescriptor();
     cr.putClass(cTID('AdjL')); cd.putReference(cTID('null'), cr);
     var crv = new ActionDescriptor(), lst = new ActionList(), one = new ActionDescriptor(), chr = new ActionReference(), pts = new ActionList();
     chr.putEnumerated(cTID('Chnl'), cTID('Chnl'), cTID('Cmps'));
     one.putReference(cTID('Chnl'), chr);
-    var P = [[0, 0], [100, 116], [190, 200], [255, 255]];
+    var P = [[0, 0], [48, 60], [110, 116], [180, 180], [255, 255]];   // 暗い所だけ少し上げる（明るい所は変えない）
     for (var i = 0; i < P.length; i++) { var p = new ActionDescriptor(); p.putDouble(cTID('Hrzn'), P[i][0]); p.putDouble(cTID('Vrtc'), P[i][1]); pts.putObject(cTID('Pnt '), p); }
     one.putList(cTID('Crv '), pts);
     lst.putObject(cTID('CrvA'), one);
@@ -97,9 +97,9 @@ function marumieElbow() {
     cd.putObject(cTID('Usng'), cTID('AdjL'), cl);
     executeAction(cTID('Mk  '), cd, DialogModes.NO);
     var tone = doc.activeLayer;
-    tone.name = 'Brighten（くすみ・オフ）';
+    tone.name = 'Shadow Lift（影だけ明るく）';
+    tone.blendMode = BlendMode.LUMINOSITY;   // 明るさだけ変える（色が濃くならない）
     try { if (tone.parent != inner) tone.move(texl, ElementPlacement.PLACEBEFORE); } catch (e3) {}
-    tone.visible = false;
 
     // 外のグループに全部隠すマスク → 白ブラシでなでた所だけ効く
     doc.activeLayer = group;
