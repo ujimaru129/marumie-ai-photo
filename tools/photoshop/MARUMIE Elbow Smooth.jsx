@@ -2,7 +2,7 @@
 // MARUMIE Elbow Smooth：ひじ・ひざのカサカサ（細かいしわ、粉をふいたような白っぽい粒）をなめらかにする。
 // 仕組み（周波数分離）：
 //   Smooth（しわを消した肌） … 人物だけを切り抜いた絵をぼかしたもの（半径＝長辺の0.3%）。カサカサのしわが消える
-//   Grain（細かい粒）        … ごく細かい粒（半径＝長辺の0.05%より細かいもの）を 80% 戻す。のっぺりしないように
+//   Grain（細かい粒）        … ごく細かい粒（半径＝長辺の0.025%より細かいもの）を 60% 戻す。のっぺりしないように
 //   Brighten（くすみ）        … ひじの黒ずみを少し明るくするトーンカーブ。最初はオフ
 // カサカサはひじの輪郭ぎりぎりにあることが多いので、輪郭はよけずに、
 // 「被写体を選択」で人物だけを切り抜いてからぼかす（背景の色が肌ににじまない）。
@@ -19,7 +19,7 @@ function marumieElbow() {
   var group, inner, subj = null;
   try {
     var w = doc.width.as('px'), h = doc.height.as('px'), r = Math.max(w, h);
-    var tex = Math.max(1, r * 0.0005);                 // これより細かいもの（ごく細かい粒）は半分残す
+    var tex = Math.max(1, r * 0.00025);                 // これより細かいもの（ごく細かい粒）は半分残す
     var big = Math.max(tex * 4, r * 0.003);             // カサカサのしわの大きさ。これを消す
 
     doc.activeLayer = doc.layers[0];
@@ -70,7 +70,7 @@ function marumieElbow() {
     doc.activeLayer = texl;
     applyImage(texl, 'MARUMIE_tmp_blur', true);
     texl.blendMode = BlendMode.LINEARLIGHT;
-    texl.opacity = 80;   // 0 にすると つるつる、100 にすると細かい粒が全部戻る
+    texl.opacity = 60;   // 0 にすると つるつる、100 にすると細かい粒が全部戻る
     tb.remove();
 
     // 人物の範囲だけに効くマスク
