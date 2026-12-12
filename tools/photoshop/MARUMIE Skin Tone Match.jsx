@@ -40,7 +40,7 @@
     cl.putObject(M.c('Type'), M.s('solidColorLayer'), sc);
     d.putObject(M.c('Usng'), M.s('contentLayer'), cl);
     executeAction(M.c('Mk  '), d, DialogModes.NO);
-    t.remove();
+    try { t.remove(); } catch (e3) {}   // 空のレイヤーは、べた塗りを作ると置き換わって消えていることがある
     var fill = null;
     for (var j = 0; j < g.layers.length; j++) if (g.layers[j].kind == LayerKind.SOLIDFILL) fill = g.layers[j];
     if (!fill) fill = doc.activeLayer;
