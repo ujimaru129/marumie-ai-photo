@@ -835,3 +835,167 @@ function behindPerson(Sk: S, img: SkImage, art: SkImage, at: { width: number; to
   }
   return snapshot(s);
 }
+
+// ───────────────────────────────────────────────────────────────────────────
+// 肌の自動補正（Photoshop の MARUMIE アクションと同じ考え方を、肌の分類で自動にしたもの）
+//   肌 = 分類の 2（体の肌）と 3（顔の肌）。髪・服・背景には効かない（黒い服はそのまま）
+//   1. なめらかに（Cellulite Smooth と同じ「切り抜いてからぼかす」周波数分離）:
+//      肌だけを残した（ほかは透明な）画像をぼかし、透け具合で割り戻す → 服や背景の色が肌ににじまない。
+//      大きくぼかした形と陰影 + 元の細かい質感（少しぼかしたものとの差）= 中くらいの凹凸だけが消える
+//   2. 赤みを抑える（Redness Fix）: 肌より赤い（ピンク寄りの）所だけ、彩度を少し下げて色相を黄色側へ。濃い赤（口紅など）は対象外
+//   3. 影を少し明るく（Shadow Lift）: 明るさだけのカーブ（色は変えない）
+// ───────────────────────────────────────────────────────────────────────────
+
+export type Retouch = { smooth: number; redness: number; shadow: number };
+/** 既定の強さ（0〜1）。Photoshop の Light 相当を自然に見える範囲で */
+export const RETOUCH: Retouch = { smooth: 0.75, redness: 0.8, shadow: 0.8 };
+/** ぼかしの大きさ（長辺に対する割合。Cellulite Smooth Light と同じ: 形 0.006、質感 0.0012） */
+export const RETOUCH_RADIUS = { big: 0.006, tex: 0.0012 } as const;
+/** Shadow Lift のカーブ（入力 → 出力、0〜255） */
+export const SHADOW_CURVE: [number, number][] = [[0, 0], [48, 60], [110, 116], [180, 180], [255, 255]];
+
+/** 点を通るなめらかなカーブ（単調な3次補間）を 256 段の表にする */
+export function curveTable(pts: [number, number][]): number[] {
+  const n = pts.length;
+  const d = pts.slice(0, -1).map(([x0, y0], i) => (pts[i + 1][1] - y0) / (pts[i + 1][0] - x0));
+  const m = pts.map((_, i) => (i === 0 ? d[0] : i === n - 1 ? d[n - 2] : d[i - 1] * d[i] <= 0 ? 0 : (d[i - 1] + d[i]) / 2));
+  for (let i = 0; i < n - 1; i++) {
+    if (d[i] === 0) { m[i] = m[i + 1] = 0; continue; }
+    const a = m[i] / d[i], b = m[i + 1] / d[i], t = a * a + b * b;
+    if (t > 9) { const k = 3 / Math.sqrt(t); m[i] = k * a * d[i]; m[i + 1] = k * b * d[i]; }
+  }
+  const out: number[] = [];
+  for (let x = 0; x < 256; x++) {
+    let i = 0;
+    while (i < n - 2 && x > pts[i + 1][0]) i++;
+    const [x0, y0] = pts[i], [x1, y1] = pts[i + 1], hh = x1 - x0, t = (x - x0) / hh;
+    const t2 = t * t, t3 = t2 * t;
+    const y = (2 * t3 - 3 * t2 + 1) * y0 + (t3 - 2 * t2 + t) * hh * m[i] + (-2 * t3 + 3 * t2) * y1 + (t3 - t2) * hh * m[i + 1];
+    out.push(Math.min(255, Math.max(0, y)));
+  }
+  return out;
+}
+
+const RETOUCH_SKSL = `
+uniform shader image;
+uniform shader skinBig;   // 肌だけをぼかしたもの（透け具合つき = 乗算済み）
+uniform shader skinTex;   // 肌だけを少しぼかしたもの
+uniform shader mask;      // 肌のマスク（ふちをぼかしたもの、アルファ）
+uniform shader curve;     // 影のカーブ（256×1、赤に値）
+uniform float smooth;
+uniform float redness;
+uniform float shadow;
+
+half3 depremul(half4 c) { return c.a > 0.004 ? c.rgb / c.a : half3(0.0); }
+half3 rgb2hsv(half3 c) {
+  half4 K = half4(0.0, -1.0 / 3.0, 2.0 / 3.0, -1.0);
+  half4 p = mix(half4(c.bg, K.wz), half4(c.gb, K.xy), step(c.b, c.g));
+  half4 q = mix(half4(p.xyw, c.r), half4(c.r, p.yzx), step(p.x, c.r));
+  half d = q.x - min(q.w, q.y);
+  return half3(abs(q.z + (q.w - q.y) / (6.0 * d + 1e-4)), d / (q.x + 1e-4), q.x);
+}
+half3 hsv2rgb(half3 c) {
+  half3 p = abs(fract(c.xxx + half3(1.0, 2.0 / 3.0, 1.0 / 3.0)) * 6.0 - 3.0);
+  return c.z * mix(half3(1.0), clamp(p - 1.0, 0.0, 1.0), c.y);
+}
+half4 main(float2 xy) {
+  half3 c = image.eval(xy).rgb;
+  half m = mask.eval(xy).a;
+  if (m <= 0.0) return half4(c, 1.0);
+  half4 big = skinBig.eval(xy);
+  half4 tex = skinTex.eval(xy);
+  half3 lowB = big.a > 0.02 ? depremul(big) : c;
+  half3 lowT = tex.a > 0.02 ? depremul(tex) : c;
+  // 1. なめらかに: 形と陰影（大きくぼかしたもの）+ 細かい質感（元 − 少しぼかしたもの）
+  //    目・眉・唇・髪の毛先のように、まわりとの差が大きい所は「凹凸」ではないので残す（差が小さい所だけ効かせる）
+  if (smooth > 0.0) {
+    half mid = abs(dot(lowT - lowB, half3(0.299, 0.587, 0.114)));
+    half keep = 1.0 - smoothstep(0.025, 0.07, mid);
+    half3 s = lowB + (c - lowT);
+    c = mix(c, clamp(s, 0.0, 1.0), half(smooth) * m * keep);
+  }
+  // 2. 赤みを抑える: 色相が赤〜ピンク（肌の橙より赤い）で、彩度が中くらいの所だけ
+  if (redness > 0.0) {
+    half3 hsv = rgb2hsv(c);
+    half hue = hsv.x * 360.0;
+    half dh = hue > 180.0 ? hue - 360.0 : hue;            // −180〜180（0 = 赤）
+    half w = (1.0 - smoothstep(8.0, 20.0, dh)) * smoothstep(-35.0, -12.0, dh);
+    w *= smoothstep(0.08, 0.18, hsv.y) * (1.0 - smoothstep(0.5, 0.7, hsv.y));
+    w *= half(redness) * m;
+    hsv.x = fract(hsv.x + w * 6.0 / 360.0);
+    hsv.y *= 1.0 - 0.25 * w;
+    c = hsv2rgb(hsv);
+    c = mix(c, half3(1.0), 0.04 * w);
+  }
+  // 3. 影を少し明るく（明るさだけ）。カーブは大きくぼかした陰影の明るさで決める → 目や眉など細かい暗い所は浮かない
+  if (shadow > 0.0) {
+    half l = dot(lowB, half3(0.299, 0.587, 0.114));
+    half l2 = curve.eval(float2(clamp(l, 0.0, 1.0) * 255.0 + 0.5, 0.5)).r;
+    c += (l2 - l) * half(shadow) * m;
+  }
+  return half4(clamp(c, 0.0, 1.0), 1.0);
+}`;
+
+/** 肌のマスク（写真と同じ大きさ）。hard = ぼかし用（肌は全部 255）、そうでなければ効かせる強さ（顔は弱め・ふちをぼかす） */
+const FACE_WEIGHT = 150; // 顔は体より弱く（0〜255）。顔立ちを変えないため
+function skinMask(Sk: S, cm: ClassMap, w: number, h: number, feather: number, hard = false): SkImage | null {
+  const n = cm.size * cm.size;
+  const rgba = new Uint8Array(n * 4);
+  let count = 0;
+  for (let i = 0; i < n; i++) {
+    const c = cm.classMap[i];
+    if (c === 2 || c === 3) { rgba[i * 4 + 3] = c === 3 && !hard ? FACE_WEIGHT : 255; count++; }
+  }
+  if (count < 20) return null; // 肌がほとんど写っていない
+  const small = Sk.Image.MakeImage({ width: cm.size, height: cm.size, colorType: COLOR_RGBA8888, alphaType: ALPHA_UNPREMUL }, Sk.Data.fromBytes(rgba), cm.size * 4);
+  if (!small) return null;
+  const m = mapper(cm, w, h);
+  const s = surface(Sk, w, h);
+  const p = Sk.Paint();
+  if (feather > 0) p.setImageFilter(Sk.ImageFilter.MakeBlur(feather, feather, TILE_CLAMP, null));
+  s.getCanvas().drawImageRectOptions(small, Sk.XYWHRect(0, 0, cm.size, cm.size), Sk.XYWHRect(-m.dx / m.scale, -m.dy / m.scale, cm.size / m.scale, cm.size / m.scale), FILTER_LINEAR, MIPMAP_NONE, p);
+  return snapshot(s);
+}
+
+/** 肌だけを残して（ほかは透明）ぼかした画像。透明な所は平均に入らないので、ほかの色がにじまない */
+function blurInside(Sk: S, img: SkImage, mask: SkImage, sigma: number): SkImage {
+  const w = img.width();
+  const h = img.height();
+  const s = surface(Sk, w, h);
+  const cv = s.getCanvas();
+  const p = Sk.Paint();
+  p.setImageFilter(Sk.ImageFilter.MakeBlur(sigma, sigma, TILE_CLAMP, null));
+  cv.saveLayer(p);
+  cv.drawImage(img, 0, 0);
+  const dst = Sk.Paint();
+  dst.setBlendMode(BLEND_DST_IN);
+  cv.drawImage(mask, 0, 0, dst);
+  cv.restore();
+  return snapshot(s);
+}
+
+/** 肌の自動補正（なめらかに・赤みを抑える・影を少し明るく）。cm が無い・肌が無いときはそのまま返す */
+export function retouch(Sk: S, img: SkImage, cm: ClassMap | null, o: Retouch = RETOUCH): SkImage {
+  if (!cm || (o.smooth <= 0 && o.redness <= 0 && o.shadow <= 0)) return img;
+  const w = img.width();
+  const h = img.height();
+  const r = Math.max(w, h);
+  const hard = skinMask(Sk, cm, w, h, 0, true);
+  const soft = skinMask(Sk, cm, w, h, r * 0.004);
+  if (!hard || !soft) return img;
+  const big = blurInside(Sk, img, hard, Math.max(1, r * RETOUCH_RADIUS.big));
+  const tex = blurInside(Sk, img, hard, Math.max(0.5, r * RETOUCH_RADIUS.tex));
+  const table = curveTable(SHADOW_CURVE);
+  const cbytes = new Uint8Array(256 * 4);
+  table.forEach((v, i) => { cbytes[i * 4] = Math.round(v); cbytes[i * 4 + 3] = 255; });
+  const curve = Sk.Image.MakeImage({ width: 256, height: 1, colorType: COLOR_RGBA8888, alphaType: ALPHA_UNPREMUL }, Sk.Data.fromBytes(cbytes), 256 * 4);
+  const effect = Sk.RuntimeEffect.Make(RETOUCH_SKSL);
+  if (!effect || !curve) throw new Error('shader');
+  const sh = (i: SkImage, f = FILTER_NEAREST) => i.makeShaderOptions(TILE_CLAMP, TILE_CLAMP, f, MIPMAP_NONE);
+  const shader = effect.makeShaderWithChildren([o.smooth, o.redness, o.shadow], [sh(img), sh(big), sh(tex), sh(soft), sh(curve, FILTER_LINEAR)]);
+  const s = surface(Sk, w, h);
+  const paint = Sk.Paint();
+  paint.setShader(shader);
+  s.getCanvas().drawRect(Sk.XYWHRect(0, 0, w, h), paint);
+  return snapshot(s);
+}

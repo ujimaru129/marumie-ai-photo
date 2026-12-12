@@ -10,7 +10,8 @@ export const API_URL: string = process.env.EXPO_PUBLIC_API_URL ?? (Constants.exp
 export const CONSENT_VERSION = '2026-11';
 
 export type Label = Record<Lang, string>;
-export type Finish = { lut: string | null; strength: number; grain: number; soft?: number } | null;
+// retouch: 肌の自動補正の強さ（省略 = 1、0 = かけない）
+export type Finish = { lut: string | null; strength: number; grain: number; soft?: number; retouch?: number } | null;
 export type Style = {
   id: string;
   kind: 'effect' | 'template';
