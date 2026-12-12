@@ -1,6 +1,6 @@
 # MARUMIE Photoshop アクション 引き継ぎ資料
 
-最終更新：2026-12-12（Fabric Smooth（強）追加まで）
+最終更新：2026-12-12（Nijimi Finish 追加まで）
 
 使い方そのもの（ユーザー向け）は `README.md`。この資料は「次に作業する人（Claude）」向けで、
 どこに何があるか、どう作り直し・テストするか、ハマりどころ、ユーザーの好みとルールをまとめたもの。
@@ -71,8 +71,9 @@
 | 16 | Fabric Smooth | MARUMIE Fabric Smooth.jsx | 選択範囲が必須。`smoothCut` area 'selection'、tex 0.0004、big 0.004、Grain 70（服のシワ） |
 | 17 | Fabric Smooth (Strong) | MARUMIE Fabric Smooth Strong.jsx | 同上、名前「MARUMIE Fabric Smooth（強）」、tex 0.0006、big 0.012、Grain 80 |
 | 18 | Eye & Detail | MARUMIE Eye & Detail.jsx | スタンプ → 彩度を下げる → ハイパス（長辺×0.0008）→ オーバーレイ 70% ＋ カーブ 128→138 輝度 60%。グループは全隠しマスク |
-| 19 | SNS Export | MARUMIE SNS Export.jsx | 統合した複製を 8bit・sRGB に。X：長辺 2048、USM(40,0.5,0)。Instagram：4:5 で人物の頭上 6% を残して切り抜き → 1080×1350、USM(50,0.5,0)。JPEG 品質 11、`元ファイルのフォルダ/MARUMIE_SNS/`（未保存ならデスクトップ） |
-| 20 | Batch | MARUMIE Batch.jsx | フォルダ内の jpg/png/tif/psd/heic に Look（Soft Light/Day/Night など）を順にかけ、`MARUMIE_out/名前_MARUMIE.jpg` に保存。オプションで SNS Export も |
+| 19 | Nijimi Finish | MARUMIE Nijimi Finish.jsx | 最後にかける全体の仕上げ。stilllife さんの Lightroom プリセット「Nijimi」（CineStill 800T 風、Nijimi.xmp）が元。スタンプ → スマートオブジェクト → Camera Raw フィルター（Cr12 25, Hi12 −15, Bk12 −5, Vibr −5, STSH 228/STSS 26, CgMH 183/CgMS 9, STHH 50/STHS 8, STB −15, CgBl 50, HA_B −12/HA_A −5/HA_G +12, SA_G −20/SA_Y −10/SA_R +5, LA_R −8/LA_B −5, 粒子 22/30/45）。プリセットの Glow は Camera Raw 18.3 のフィルターに無いので、「Nijimi Glow（光のにじみ）」グループで代用：彩度を下げる → レベル 215–250 → ぼかし 長辺×0.008 → レベル 0–110 → ぼかし 長辺×0.006、上にべた塗り (255,82,40) 乗算、グループはスクリーン 70%。マスクなし（全体） |
+| 20 | SNS Export | MARUMIE SNS Export.jsx | 統合した複製を 8bit・sRGB に。X：長辺 2048、USM(40,0.5,0)。Instagram：4:5 で人物の頭上 6% を残して切り抜き → 1080×1350、USM(50,0.5,0)。JPEG 品質 11、`元ファイルのフォルダ/MARUMIE_SNS/`（未保存ならデスクトップ） |
+| 21 | Batch | MARUMIE Batch.jsx | フォルダ内の jpg/png/tif/psd/heic に Look（Soft Light/Day/Night など）を順にかけ、`MARUMIE_out/名前_MARUMIE.jpg` に保存。オプションで SNS Export も |
 
 ※ 数値の「長辺×0.00xx」はピクセル半径 = 画像の長辺 × 係数。
 
@@ -115,10 +116,13 @@
 - Batch：合成 JPG 2 枚で Day + Soft Light + SNS → 2/2 成功
 - アクション経由の `#include` 読み込み（Redness Fix を再生）
 
+- Nijimi Finish：合成の夜景（暗い背景・肌・白い光の点・緑と青）で、影が青く・緑がティール寄り・粒子あり、光のまわりだけ赤橙ににじみ、肌は光らない。`app.doAction('Nijimi Finish','MARUMIE')` で再生も確認
+
 ### 未テスト
+- Nijimi Finish を実際の人物写真で（にじみの広さ・強さ、粒子の見え方）
 - Batch の ScriptUI ダイアログの操作そのもの
 - Leg/Arm Slim のゆがみ内で、選択外が本当に動かないか（ユーザーは「いい感じでした」とは言っている）
-- （確認済み）`dev/build_atn.py` で .atn を作り直し、20 個すべて読み込めることを 2026-12-12 に確認
+- （確認済み）`dev/build_atn.py` で .atn を作り直し、21 個すべて読み込めることを 2026-12-12 に確認（Nijimi Finish 追加後）
 
 ## 7. Photoshop スクリプトのハマりどころ
 
@@ -133,6 +137,8 @@
 | `doc.histogram` が失敗 | グループがアクティブだと不可。スタンプしたレイヤーで `doc.channels[i].histogram` |
 | 新規レイヤーが既存グループの中に入る | 親が LayerSet なら `doc.layers[0]` の前へ移動 |
 | アクション再生の osascript 結果が空 | 正常。結果は別の方法（レイヤー名など）で確認 |
+| Camera Raw フィルターをスクリプトでかけたい | `executeAction(stringIDToTypeID('Adobe Camera Raw Filter'), desc)`。キーは Camera Raw.plugin の `Camera Raw.rsrc` の `$$$/CRaw/AETE/名前=表示名` の後ろの 4 文字（例 Contrast2012=Cr12, SplitToneShadowHue=STSH, ColorGradingMidtoneHue=CgMH, GrainAmount=GRNA, GrainRoughness=GRNF（XMP の GrainFrequency））。渡さなかった項目は初期値。XMP をそのまま渡す口はない |
+| 新しい Lightroom プリセットの項目（Glow など）が効かない | Mac の Camera Raw は 18.3。Glow は 19 から。上の rsrc にキーが無いものはフィルターから渡せない → Photoshop 側で作る |
 | 被写体を選択が失敗する画像 | `M.subject` は null を返す → 呼び出し側でメッセージ |
 
 ## 8. ユーザーについて・ルール
