@@ -1,0 +1,160 @@
+# MARUMIE Photoshop アクション 引き継ぎ資料
+
+最終更新：2026-12-12（Fabric Smooth（強）追加まで）
+
+使い方そのもの（ユーザー向け）は `README.md`。この資料は「次に作業する人（Claude）」向けで、
+どこに何があるか、どう作り直し・テストするか、ハマりどころ、ユーザーの好みとルールをまとめたもの。
+
+---
+
+## 1. 場所
+
+| もの | 場所 |
+|---|---|
+| ソース（正） | リポジトリ `ujimaru129/marumie-ai-photo` の `tools/photoshop/`（ブランチ `main`） |
+| Mac 上のリポジトリ | `/Users/tadashi/marumie-ai-photo`（`git pull -q origin main` で更新） |
+| インストール先 | `/Users/tadashi/Documents/MARUMIE_Photoshop/`（書類 > MARUMIE_Photoshop） |
+| アクションセット | 上のフォルダの `MARUMIE.atn`。Photoshop のアクションパネルの「MARUMIE」セット |
+| 開発用ツール | `tools/photoshop/dev/`（`install.sh`, `build_atn.py`, `test_harness.jsx`） |
+
+- `.atn` は各 .jsx の **絶対パス** を記録している。.jsx はインストール先に置いたままにすること（移動すると動かなくなる）。
+- 共通ライブラリ `MARUMIE_lib.jsxinc` は各 .jsx から `#include` で相対読み込み。アクション経由でも読めることを確認済み。
+- Day / Night は `File($.fileName).parent` にある ICC（cube2icc.py で 3D LUT → ICC deviceLink に変換したもの）を使う。
+
+## 2. Mac で動かす方法（Claude Code のクラウドセッションから）
+
+- Mac は `request_computer_folder` で接続（フォルダ marumie-movie-plugins、computer macbook-pro-2）。Bash/Read/Write に `_host: "macbook-pro-2"`。
+  **よく切れる**ので、切れたら list_computer_folders → request_computer_folder で付け直す。
+- Photoshop の操作：
+  ```
+  osascript -e 'with timeout of 300 seconds' \
+    -e 'tell application id "com.adobe.Photoshop" to do javascript (read POSIX file "/path/to/x.jsx" as «class utf8»)' \
+    -e 'end timeout'
+  ```
+  1 コマンドは最長 10 分（Mac 側の制限）。
+- git：コンテナで commit → `git push -q origin main`（コンテナから通る）→ Mac で `git pull -q origin main`。
+
+## 3. 更新手順（スクリプトを直した・増やしたとき）
+
+1. `tools/photoshop/` の .jsx を編集（新規なら `dev/build_atn.py` の `ACTIONS` にも追加、README にも説明を追加）
+2. commit & push、Mac で pull
+3. Mac で `zsh tools/photoshop/dev/install.sh`（インストール先にコピー）
+4. 新しいアクションを足した／並びを変えたときだけ `python3 tools/photoshop/dev/build_atn.py`
+   （.atn を作り直し、Photoshop の MARUMIE セットを削除→再読み込み。最後に読み込まれたアクション名一覧を表示）
+   .jsx の中身だけ直したときは不要（アクションは毎回ファイルを読むので、コピーするだけで反映）。
+5. Photoshop の再起動は不要。
+
+### .atn の形式（build_atn.py に実装済み）
+- ヘッダ：`I(16)` + ustr('MARUMIE') + `0x01`（展開）+ `I(アクション数)`
+- 各アクション：`H(0)` + `00 00` + `H(0)` + ustr(名前) + `0x00` + `I(1)`（項目数）+ 項目
+- 項目：`01 01 00 00` + 'TEXT' + astr('AdobeScriptAutomation Scripts') + astr('Scripts') + `i(-1)` + 記述子[4:]
+- 記述子：Photoshop 上で `ActionDescriptor` に `jsCt`（パス）と `jsMs`（"undefined"）を入れて `toStream()`、先頭 4 バイト（バージョン）を除く
+- ustr = `I(文字数+1)` + UTF-16BE + `\0\0`、astr = `I(長さ)` + ASCII
+
+## 4. アクション一覧（セット内の順）
+
+| # | アクション | ファイル | 中身（要点） |
+|---|---|---|---|
+| 1 | Soft Light | MARUMIE Soft Light.jsx | 既存。ソフトライト系の仕上げ |
+| 2 | Light Flare (60%) | MARUMIE Soft Light 60 (Light Flare).jsx | 既存。上の 60% 版＋光 |
+| 3 | Day | MARUMIE Day.jsx | 既存。ICC deviceLink で LUT 適用 |
+| 4 | Night | MARUMIE Night.jsx | 同上 |
+| 5–7 | Cellulite Smooth (Light/Medium/Strong) | MARUMIE Cellulite Smooth *.jsx | `M.smoothCut` 人物切り抜き方式。tex 0.0012、big 0.006 / 0.010 / 0.016、Grain 100。グループ内に「Subject（人物だけに効く）」「Shape（形と陰影）」「Texture（質感）」。外側グループは全隠しマスク → 白ブラシで塗った所だけ効く |
+| 8 | Contour (Liquify) | MARUMIE Contour (Liquify).jsx | スタンプして「MARUMIE Contour（ゆがみ）」を最上位に作り、ゆがみを DialogModes.ALL で開く。キャンセル時はレイヤー削除 |
+| 9 | Leg Slim (Liquify) | MARUMIE Leg Slim (Liquify).jsx | なげなわ選択が必須。選択を一時チャンネルに保存 → スタンプ → 最上位へ → 選択を戻してぼかし（長辺×0.002）→ ゆがみ。選択外は動かない想定（足を組んでいる・くっついている時用） |
+| 10 | Arm Slim (Liquify) | MARUMIE Arm Slim (Liquify).jsx | 同上の腕版 |
+| 11 | Elbow Smooth | MARUMIE Elbow Smooth.jsx | lib を使わない単独版。人物切り抜き、tex=長辺×0.00025、big=長辺×0.003、Grain 60%。グループ内に「Shadow Lift（影だけ明るく）」カーブ（輝度）をオンで同梱 |
+| 12 | Shadow Lift | MARUMIE Shadow Lift.jsx | 色域指定「肌色」（許容量 40、顔検出オフ）→ ぼかし → そのマスクでカーブ [[0,0],[48,60],[110,116],[180,180],[255,255]]、描画モード輝度。黒い服・背景は変わらない。肌が取れないときはメッセージを出して全体にかける |
+| 13 | Redness Fix | MARUMIE Redness Fix.jsx | 色相・彩度（レッド系、範囲 315/345/15/45）H+6、彩度−25、明度+4。グループは全隠しマスク |
+| 14 | Skin Tone Match | MARUMIE Skin Tone Match.jsx | 選択範囲（顔など見本の肌）が必須。範囲内の平均 RGB を取り、べた塗り「Face Tone（顔の肌色 R.. G.. B..）」をカラーモード 50% で。グループは全隠しマスク → 合わせたい所を塗る |
+| 15 | Dodge & Burn | MARUMIE Dodge & Burn.jsx | 「Burn（暗く）」128→106、「Dodge（明るく）」128→150 のカーブ（輝度）、マスクは黒 |
+| 16 | Fabric Smooth | MARUMIE Fabric Smooth.jsx | 選択範囲が必須。`smoothCut` area 'selection'、tex 0.0004、big 0.004、Grain 70（服のシワ） |
+| 17 | Fabric Smooth (Strong) | MARUMIE Fabric Smooth Strong.jsx | 同上、名前「MARUMIE Fabric Smooth（強）」、tex 0.0006、big 0.012、Grain 80 |
+| 18 | Eye & Detail | MARUMIE Eye & Detail.jsx | スタンプ → 彩度を下げる → ハイパス（長辺×0.0008）→ オーバーレイ 70% ＋ カーブ 128→138 輝度 60%。グループは全隠しマスク |
+| 19 | SNS Export | MARUMIE SNS Export.jsx | 統合した複製を 8bit・sRGB に。X：長辺 2048、USM(40,0.5,0)。Instagram：4:5 で人物の頭上 6% を残して切り抜き → 1080×1350、USM(50,0.5,0)。JPEG 品質 11、`元ファイルのフォルダ/MARUMIE_SNS/`（未保存ならデスクトップ） |
+| 20 | Batch | MARUMIE Batch.jsx | フォルダ内の jpg/png/tif/psd/heic に Look（Soft Light/Day/Night など）を順にかけ、`MARUMIE_out/名前_MARUMIE.jpg` に保存。オプションで SNS Export も |
+
+※ 数値の「長辺×0.00xx」はピクセル半径 = 画像の長辺 × 係数。
+
+## 5. 中核の仕組み：smoothCut（人物／選択範囲で切り抜く周波数分離）
+
+`MARUMIE_lib.jsxinc` の `M.smoothCut(doc, opts)`：
+
+1. スタンプ（表示を統合した一時レイヤー）
+2. 人物を選択（`autoCutout`＝被写体を選択）または現在の選択範囲 → チャンネルに保存し、レベル補正 100–156 で境界を硬くする（`M.harden`）
+3. スタンプを切り抜いて透明レイヤーにし、それにガウスぼかし。**透明部分は平均に入らない**ので背景の色が人物ににじまない
+4. 複製→結合を 4 回して不透明に（`M.blurSolid`）＝「Shape（形と陰影）」
+5. 質感 = 元 − 少しぼかしたもの（画像操作の「減算」スケール 2、オフセット 128。16bit は反転＋加算）→ 描画モード リニアライト ＝「Texture（質感）」
+6. 内側グループのマスク = 選択範囲、外側グループのマスク = 全部隠す → ユーザーが白ブラシで塗った所だけ効く
+
+### 設計の経緯（同じ失敗を繰り返さないため）
+1. ぼかし（表面）方式 → チャンネルごとに効くので **赤い点々ノイズ**（ユーザー指摘「Medium と hard が赤いノイズ」）
+2. 輝度だけフェード → 影の端（腕の影の端っこ）で平らにした陰影の赤みが残る
+3. 3 バンド分離＋エッジ保護 → 赤は消えたが、ひじはエッジ保護がシワのある輪郭をマスクしてしまい「変わらない」
+4. **人物切り抜き方式（現行）** → 赤くならない・輪郭ギリギリまで効く・背景がにじまない。ユーザー確認「赤くならなくなった」
+5. ひじは Grain でシワが戻ったので tex を 0.00025、Grain 60 に下げた
+
+「輪郭はボケるか？」への答え：切り抜いてからぼかすので、輪郭の外の色は混ざらない。Strong でも輪郭は保たれる（ただし大きくかけると立体感は減るので Shape の不透明度で調整）。
+
+## 6. テスト方法
+
+- **ユーザーが開いている写真は閉じない・保存しない・変更しない。** テストは `src.duplicate('mtest', true)` で縮小複製を作り、保存せずに閉じる。
+  自分が作った一時ドキュメント（mtest, celltest, armtest, elbowcheck_tmp, sl_tmp, snstest, playtest など）だけ閉じてよい。
+  （「全部保存せずに閉じる」は自動チェックで拒否された）
+- **alert が出るとダイアログで Photoshop が止まる**（osascript がタイムアウト、ユーザーが閉じるまで止まる）。
+  外側で alert を上書きしても `$.evalFile` の中には効かない → `alert(` を `$.global.ALERTS.push(` に置換したコピーを `/tmp/marumie-ps-test/q/` に作って使う。手順は `dev/test_harness.jsx` の冒頭コメント。
+- `dev/test_harness.jsx`：開いている写真の縮小複製に各スクリプトをかけ、レイヤー構成・時間・メッセージを文字で返す。
+- アクションとしての再生確認：`app.doAction('Redness Fix','MARUMIE')` か `Ply` 記述子。osascript の戻り値は空になるが正常。
+- テストで書き出した写真由来のファイルは確認後に削除する。`/tmp/marumie-ps-test/` には合成画像などの作業ファイルが残っている（写真由来のものは削除済み）。
+
+### テスト済み
+- Cellulite Medium（縮小複製で 4〜5.6 秒）、Elbow（実写真の複製でシワが輪郭まで消え、背景のにじみなし）
+- Shadow Lift：ランプで 20→26, 48→60, 110→116, 180→180, 255→255。黒い水着・帽子・背景がマスク外
+- Redness / Dodge & Burn / Eye & Detail / Skin Tone Match（範囲あり・なし）/ Fabric 2 種（範囲あり・なし）
+- SNS Export：Instagram 1080×1350 sRGB（切り抜き良好）、X 1365×2048
+- Batch：合成 JPG 2 枚で Day + Soft Light + SNS → 2/2 成功
+- アクション経由の `#include` 読み込み（Redness Fix を再生）
+
+### 未テスト
+- Batch の ScriptUI ダイアログの操作そのもの
+- Leg/Arm Slim のゆがみ内で、選択外が本当に動かないか（ユーザーは「いい感じでした」とは言っている）
+- `dev/build_atn.py` はセッション中に手作業でやっていた手順をスクリプト化したもの（初回実行で 20 個読み込めることを確認予定／確認済みなら下の記録を参照）
+
+## 7. Photoshop スクリプトのハマりどころ
+
+| 症状 | 原因・対処 |
+|---|---|
+| `Gdnt`（グラデーションツール）が使えない | グラデーション塗りつぶしレイヤーで代用 |
+| `LUT3DFileData` を渡しても 3D LUT が効かない | cube2icc.py で ICC deviceLink に変換して「プロファイル変換」 |
+| 選択範囲をチャンネルに保存した後、コピー等が失敗 | 新チャンネルがアクティブのまま。`doc.activeChannels = doc.componentChannels` で戻す |
+| alert で止まる／alert の上書きが効かない | 上記テスト方法を参照 |
+| アルファチャンネルへのレベル補正で「パラメータが無効」 | `presetKind` を Custom にし、対象を `Chnl Ordn Trgt` で指定 |
+| べた塗りレイヤー作成後、一時レイヤーの `remove()` が「キャンセル」で落ちる | 一時レイヤーが既に消えている。try で囲み、塗りレイヤーは `LayerKind.SOLIDFILL` で探す |
+| `doc.histogram` が失敗 | グループがアクティブだと不可。スタンプしたレイヤーで `doc.channels[i].histogram` |
+| 新規レイヤーが既存グループの中に入る | 親が LayerSet なら `doc.layers[0]` の前へ移動 |
+| アクション再生の osascript 結果が空 | 正常。結果は別の方法（レイヤー名など）で確認 |
+| 被写体を選択が失敗する画像 | `M.subject` は null を返す → 呼び出し側でメッセージ |
+
+## 8. ユーザーについて・ルール
+
+- **返事は日本語で。** 専門用語は少なめに、何が変わるかを具体的に。スクリーンショットで結果を送ってくれることが多い。
+- 18+ の AI 写真アプリ「MARUMIE AI PHOTO」の仕上げ用。被写体は大人の人物写真。
+- 写真の扱い：
+  - ユーザーが送るテスト写真・協力者のサンプル写真は確認用のみ。**リポジトリにコミットしない**、外部サービスに送らない。
+  - テストの書き出しは確認後に削除。
+- Mac 上のユーザーのファイルは頼まれない限り消さない。Photoshop の開いている書類には触らない（上記）。
+- キーや秘密をチャットに貼らせない。外部へのリクエストに個人情報を入れない。
+- コミットの末尾：
+  ```
+  Co-Authored-By: Claude Opus 5.5 <noreply@anthropic.com>
+  Claude-Session: https://claude.ai/code/session_0129jGFadDPPmU9xWgyXyLmw
+  ```
+  （新しいセッションではそのセッションのシステム指示に従う）
+
+## 9. 次にやるとよさそうなこと（アイデア）
+
+- Leg/Arm Slim の「選択外が動かない」の実写真での確認
+- Batch ダイアログの確認、Batch に Cellulite などレタッチ系を入れるか（レタッチは塗る範囲が要るので基本は手作業向き）
+- 毛穴・肌のテカリ（Shine）を抑えるアクション、髪の後れ毛、背景の色かぶり補正
+- Cellulite の強さを 1 つのアクションで聞く（ScriptUI スライダー）方式に統合するか
+- アプリ側（Cloudflare Worker の生成結果）に同じ処理をサーバー側で持たせるかの検討
