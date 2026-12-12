@@ -40,8 +40,10 @@
     cl.putObject(M.c('Type'), M.s('solidColorLayer'), sc);
     d.putObject(M.c('Usng'), M.s('contentLayer'), cl);
     executeAction(M.c('Mk  '), d, DialogModes.NO);
-    var fill = doc.activeLayer;
     t.remove();
+    var fill = null;
+    for (var j = 0; j < g.layers.length; j++) if (g.layers[j].kind == LayerKind.SOLIDFILL) fill = g.layers[j];
+    if (!fill) fill = doc.activeLayer;
     fill.name = 'Face Tone（顔の肌色 R' + Math.round(rgb[0]) + ' G' + Math.round(rgb[1]) + ' B' + Math.round(rgb[2]) + '）';
     fill.blendMode = BlendMode.COLORBLEND;
     fill.opacity = 50;
