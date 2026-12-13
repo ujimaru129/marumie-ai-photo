@@ -78,19 +78,19 @@
     },
     "set_retro_tv": {
       "lut": null,
-      "grain": 0.25
+      "grain": 0.35
     },
     "set_cellophane": {
       "lut": null,
-      "grain": 0.15
+      "grain": 0.35
     },
     "set_bubbles": {
       "lut": null,
-      "grain": 0.15
+      "grain": 0.35
     },
     "set_pastel_pop": {
       "lut": null,
-      "grain": 0.15
+      "grain": 0.35
     }
   }
 }
