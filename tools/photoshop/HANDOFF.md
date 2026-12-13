@@ -119,6 +119,7 @@
 
 - Nijimi Finish：合成の夜景（暗い背景・肌・白い光の点・緑と青）で、影が青く・緑がティール寄り・粒子あり、光のまわりだけ赤橙ににじみ、肌は光らない。Photoshop 2027（28.0.1）・Camera Raw 19.0.1 で、元の Nijimi.xmp を渡したときと画素の差 0。古い Camera Raw 用の分かれ道も（強制して）動作確認。`app.doAction('Nijimi Finish','MARUMIE')` で再生も確認
 - Hidamari Finish（2026-12-14、Photoshop 2027）：人物写真 2 枚の縮小複製（1400px）に `app.doAction('Hidamari Finish','MARUMIE')`。レイヤー構成どおり。粒子を隠した結果と、Python で .cube をかけた結果の差は平均 0.7 レベル（99% 点で 3）。ProPhoto RGB の書類では sRGB より色が強めに出る（LUT は書類の数値に直接かかるため）。ユーザー判断「このままでいい」
+- Hidamari のプロファイル（2026-12-14）：`dev/make_hidamari_profile.py` で Adobe の LUT プロファイルと同じ形（crs:RGBTable）の .xmp を作り、`~/Library/Application Support/Adobe/CameraRaw/Settings/MARUMIE Hidamari.xmp` に置いた。Camera Raw フィルターの `XMPp` に `<crs:Look>`＋`<crs:Parameters>`（表を埋め込んだ形）で渡すと、.cube の計算との差は平均 0.25 レベル（合成チャート・人物写真の縮小とも）。UUID だけの参照（Stubbed）では、Photoshop を起動したままだと効かなかった（プロファイル一覧は起動時に読むため、と思われる）。Lightroom Classic を開き直すと一覧に出ることを、ユーザーが確認した（2026-12-14）
 - Nijimi Finish を実際の人物写真 2 枚の複製で（2026-12-13、原寸で 1.3 秒）。ユーザー判断「このままでいい」（グローは 80 のまま）
   - 白背景の昼の写真：背景全体が桃色寄りの暖色に（グローが広い明るい所に反応）、白い刺繍に赤橙のにじみ。肌の色はほぼ変わらず
   - 夜の街の写真：影・服が青緑寄りに沈む。ピントの外れた街灯・看板はふちが柔らかく、にじみはごく弱い
@@ -152,6 +153,7 @@
 | アクション再生の osascript 結果が空 | 正常。結果は別の方法（レイヤー名など）で確認 |
 | Camera Raw フィルターをスクリプトでかけたい | `executeAction(stringIDToTypeID('Adobe Camera Raw Filter'), desc)`。キーは Camera Raw.plugin の `Camera Raw.rsrc` の `$$$/CRaw/AETE/名前=表示名` の後ろの 4 文字（例 Contrast2012=Cr12, SplitToneShadowHue=STSH, ColorGradingMidtoneHue=CgMH, GrainAmount=GRNA, GrainRoughness=GRNF（XMP の GrainFrequency））。渡さなかった項目は初期値。**XMP の文字列をまるごと `XMPp`（XMPParameters, TEXT）に渡せる**（プリセットの .xmp をそのまま渡しても効く）。個別キーが無い項目（Glow など）はこちらで |
 | 新しい Lightroom プリセットの項目（Glow など）が効かない | Camera Raw の版を見る（`defaults read ".../Camera Raw.plugin/Contents/Info" CFBundleShortVersionString`）。Glow は 18.6 から。2026-12-13 に Mac は Photoshop 2027（28.0.1）・Camera Raw 19.0.1 になった。古い版には Glow がない → Photoshop 側で作る（Nijimi Finish は自動でそうする） |
+| Lightroom・Camera Raw のプロファイル（LUT 入り）を自分で作りたい | Adobe の Profiles/*.xmp と同じ形にする：`crs:PresetType="Look"`、`crs:RGBTable="<MD5>"`、`crs:Table_<MD5>="<文字列>"`。表は uint32 LE で 1,1,3,N → (R 外側・B 内側) の格子点ごとに uint16 値 − 何もしないときの値 を int16 → 原色・ガンマ（sRGB は 0,1／Adobe RGB は 1,3）・色域 0・量の下限と上限（double）。先頭に元の長さ（uint32 LE）を付けて zlib → 85 文字の表で 4 バイト → 5 文字（下の桁から）。名前は表の中身の MD5。`dev/make_hidamari_profile.py` が実装 |
 | 被写体を選択が失敗する画像 | `M.subject` は null を返す → 呼び出し側でメッセージ |
 
 ## 8. ユーザーについて・ルール

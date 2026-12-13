@@ -56,7 +56,7 @@
 | `MARUMIE Soft Light.jsx` ほか `.jsx` 21本と `MARUMIE_lib.jsxinc` | アクションが呼び出すスクリプト。**このフォルダの場所から動かさないこと**（アクションがこの場所を見ている） |
 | `MARUMIE_Day.icc` / `MARUMIE_Night.icc` | 色調の LUT を、Photoshop のカラールックアップがスクリプトから読める形式（デバイスリンク）にしたもの。中身は .cube と同じ |
 | `MARUMIE_DayTeal_Smoky_65.cube` / `MARUMIE_NightTeal_Smoky_65.cube` | 色調の元の LUT。ほかのアプリ（Premiere、DaVinci、Lightroom のプロファイルなど）でも使える |
-| `MARUMIE_Hidamari.icc` / `MARUMIE_Hidamari_33.cube` | Hidamari Finish の LUT。.icc は Photoshop 用（install.sh が .cube から作る）、.cube は Lightroom・Camera Raw のプロファイル用 |
+| `MARUMIE_Hidamari.icc` / `MARUMIE_Hidamari_33.cube` | Hidamari Finish の LUT。.icc は Photoshop 用（install.sh が .cube から作る）、.cube はほかのアプリ用。Lightroom 用のプロファイルは Camera Raw の設定フォルダに別に入れてある |
 
 ## スクリプトがすること
 
@@ -204,11 +204,13 @@ stilllife さんの Lightroom プリセット「Nijimi」（CineStill 800T 風�
 強すぎるときは、グループ「MARUMIE Hidamari（仕上げ）」の不透明度を下げます。
 LUT は数値を直接変えるので、ProPhoto RGB や Adobe RGB の書類では sRGB の書類より色が少し強く出ます（Day / Night も同じ）。
 
-Lightroom で使うとき（.cube は Lightroom に直接は読み込めないので、Camera Raw でプロファイルにする）：
-1. Photoshop で写真を開き、フィルター > Camera Raw フィルター。
-2. 右の「プリセット」パネルで、「プリセットを作成」（＋）を **option キーを押しながら** クリック →「プロファイルを作成」。
-3. 「カラールックアップテーブル」にチェックを入れて `MARUMIE_Hidamari_33.cube` を選び、色空間は sRGB、名前を「MARUMIE Hidamari」にして OK。
-4. Lightroom を開き直すと、プロファイル一覧に出てきます（量のスライダーで強さを調整できる）。粒子は Lightroom の「粒子」で足す（量 15〜20 くらい）。
+Lightroom Classic で使うとき：
+- プロファイル「MARUMIE Hidamari」（グループ「MARUMIE」）を、Camera Raw の設定フォルダ
+  （`~/Library/Application Support/Adobe/CameraRaw/Settings/MARUMIE Hidamari.xmp`）に入れてあります（install.sh が置く）。
+- Lightroom Classic を開き直すと、現像モジュールの「プロファイル」の一覧（参照）に出てきます。量のスライダーで 0〜200% に調整できます。
+- 粒子は Lightroom の「粒子」で足す（量 15〜20 くらい）。
+- 中身は .cube と同じ LUT（32 分割、sRGB）。Camera Raw でかけた色と .cube の計算の差は平均 0.25 レベル。
+- 別の Mac・Lightroom（クラウド版）では、Lightroom の「ファイル > プロファイルとプリセットを読み込み」で `MARUMIE_Hidamari_Profile.xmp`（リポジトリの assets/luts）を選ぶ。
 
 ### SNS Export
 
@@ -226,6 +228,7 @@ Lightroom で使うとき（.cube は Lightroom に直接は読み込めない�
 
 ## 作り直すとき（開発用）
 
+- `dev/make_hidamari_profile.py`：Hidamari の LUT を Lightroom / Camera Raw のプロファイル（`crs:RGBTable` 入りの .xmp）にする。
 - `cube2icc.py`：.cube を `.icc` に変換する（`python3 cube2icc.py 元.cube 出力.icc "名前"`）。
   Photoshop は、スクリプトから .cube のデータを渡しても色を変えないため、デバイスリンクの ICC にして渡している。
 - `MARUMIE_lib.jsxinc` は、レタッチ用スクリプトの共通部品（`#include` で読み込む）。`.jsx` と同じフォルダに置く。

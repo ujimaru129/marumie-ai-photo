@@ -10,3 +10,5 @@ cp "$SRC"/*.jsx "$SRC"/MARUMIE_lib.jsxinc "$SRC"/README.md "$SRC"/HANDOFF.md "$D
 python3 "$SRC"/cube2icc.py "$SRC"/../../assets/luts/MARUMIE_Hidamari_65.cube "$DST"/MARUMIE_Hidamari.icc "MARUMIE Hidamari"
 cp "$SRC"/../../assets/luts/MARUMIE_Hidamari_33.cube "$DST"/   # Lightroom・Camera Raw のプロファイル用
 ls "$DST" | wc -l
+# Lightroom Classic・Camera Raw のプロファイル（Camera Raw の設定フォルダに置く。Lightroom は開き直すと出てくる）
+cp "$SRC"/../../assets/luts/MARUMIE_Hidamari_Profile.xmp "$HOME/Library/Application Support/Adobe/CameraRaw/Settings/MARUMIE Hidamari.xmp"
