@@ -213,9 +213,9 @@ Lightroom Classic で使うとき：
 - 別の Mac・Lightroom（クラウド版）では、Lightroom の「ファイル > プロファイルとプリセットを読み込み」で `MARUMIE_Hidamari_Profile.xmp`（リポジトリの assets/luts）を選ぶ。
 
 Lightroom Classic の現像プリセット（グループ「MARUMIE」、install.sh が Camera Raw の設定フォルダに置く）：
-- **MARUMIE Hidamari** … プロファイル MARUMIE Hidamari（適用量 50）＋ 粒子（量 15・サイズ 25・粗さ 50）
+- **MARUMIE Hidamari** … プロファイル MARUMIE Hidamari（適用量 50）＋ 粒子（量 15・サイズ 25・粗さ 50）＋ トーンカーブの範囲（ハイライト −5・ライト 0・ダーク −18・シャドウ +5、区切り 20 / 60 / 76）
 - **MARUMIE Nijimi** … stilllife さんの Nijimi と同じ数値（Photoshop の Nijimi Finish と同じ）。プロファイルは Adobe カラーにする
-- 2 つとも同じ項目を書いているので、切り替えても前のプリセットの設定は残りません（Hidamari は Nijimi の項目を 0 に戻す）。
+- 2 つとも同じ項目を書いているので、切り替えても前のプリセットの設定は残りません（Hidamari は Nijimi の項目を 0 に、Nijimi はトーンカーブの範囲を初期値に戻す）。
 - 切り替え：現像モジュール左の「プリセット」でクリック（マウスを乗せるとナビゲーターで下見）。テザー撮影ではテザーバーの「現像設定」で選ぶと、次からの写真に自動でかかる。
 
 ### SNS Export

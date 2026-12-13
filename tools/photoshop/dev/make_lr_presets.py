@@ -1,5 +1,5 @@
 # Lightroom Classic / Camera Raw の現像プリセットを 2 つ作る（グループ「MARUMIE」）。
-#   MARUMIE Hidamari … プロファイル MARUMIE Hidamari（適用量 50）＋ 粒子 15/25/50
+#   MARUMIE Hidamari … プロファイル MARUMIE Hidamari（適用量 50）＋ 粒子 15/25/50 ＋ トーンカーブ（範囲）
 #   MARUMIE Nijimi   … stilllife さんの Nijimi と同じ数値（Photoshop の Nijimi Finish と同じ）。プロファイルは Adobe カラー
 # どちらのプリセットも同じ項目の組を必ず書く（相手のプリセットの数値を 0 に戻す）。
 # こうしておくと、Hidamari ⇄ Nijimi を切り替えても前の設定が残らない。
@@ -25,7 +25,13 @@ NIJIMI = {
 NEUTRAL = {k: '0' for k in NIJIMI}
 NEUTRAL.update({'ColorGradeBlending': '50', 'GrainSize': '25', 'GrainFrequency': '50',
                 'GlowRange': '50', 'GlowSpread': '50', 'GlowStyle': '0', 'GlowDirectionalSoftness': '50'})
-HIDAMARI = dict(NEUTRAL, GrainAmount='15', GrainSize='25', GrainFrequency='50')
+# トーンカーブ（範囲）。Hidamari はユーザーが Lightroom で決めた値（2026-12-14）、Nijimi は初期値に戻す
+CURVE_HIDAMARI = {'ParametricHighlights': '-5', 'ParametricLights': '0', 'ParametricDarks': '-18', 'ParametricShadows': '+5',
+                  'ParametricShadowSplit': '20', 'ParametricMidtoneSplit': '60', 'ParametricHighlightSplit': '76'}
+CURVE_NEUTRAL = {'ParametricHighlights': '0', 'ParametricLights': '0', 'ParametricDarks': '0', 'ParametricShadows': '0',
+                 'ParametricShadowSplit': '25', 'ParametricMidtoneSplit': '50', 'ParametricHighlightSplit': '75'}
+HIDAMARI = dict(NEUTRAL, GrainAmount='15', GrainSize='25', GrainFrequency='50', **CURVE_HIDAMARI)
+NIJIMI = dict(NIJIMI, **CURVE_NEUTRAL)
 
 ADOBE_COLOR = '''   <crs:Look>
     <rdf:Description

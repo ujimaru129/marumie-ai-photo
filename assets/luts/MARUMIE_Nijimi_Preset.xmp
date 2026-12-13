@@ -51,6 +51,13 @@
    crs:GlowStyle="2"
    crs:GlowDirection="0"
    crs:GlowDirectionalSoftness="50"
+   crs:ParametricHighlights="0"
+   crs:ParametricLights="0"
+   crs:ParametricDarks="0"
+   crs:ParametricShadows="0"
+   crs:ParametricShadowSplit="25"
+   crs:ParametricMidtoneSplit="50"
+   crs:ParametricHighlightSplit="75"
    crs:HasSettings="True">
    <crs:Name>
     <rdf:Alt>
