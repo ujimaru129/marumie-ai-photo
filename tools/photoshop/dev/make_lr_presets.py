@@ -1,6 +1,8 @@
 # Lightroom Classic / Camera Raw の現像プリセットを 2 つ作る（グループ「MARUMIE」）。
-#   MARUMIE Cinema … プロファイル MARUMIE Cinema（= Photoshop の Hidamari の LUT、適用量 30）＋ 粒子 15/25/50 ＋ トーンカーブ（範囲）
+#   MARUMIE Cinema … プロファイル MARUMIE Cinema（= Photoshop の Hidamari の LUT、適用量 50）＋ 粒子 15/25/50 ＋ トーンカーブ（範囲）
 #   MARUMIE Nijimi   … stilllife さんの Nijimi と同じ数値（Photoshop の Nijimi Finish と同じ）。プロファイルは Adobe カラー
+#   MARUMIE Nijimi（Pro Neg） … 同じ数値で、プロファイルは富士フイルムの「Camera Pro Neg Std」（富士フイルムの Raw 用）。
+#     書き方は Lightroom が保存した FT Classic Chrome.xmp と同じ（crs:CameraProfile だけ、Look なし）
 # どちらのプリセットも同じ項目の組を必ず書く（相手のプリセットの数値を 0 に戻す）。
 # こうしておくと、Hidamari ⇄ Nijimi を切り替えても前の設定が残らない。
 # 使い方: python3 make_lr_presets.py <出力フォルダ>
@@ -120,6 +122,9 @@ if __name__ == '__main__':
     d = sys.argv[1] if len(sys.argv) > 1 else '.'
     # ID は最初の名前（MARUMIE Hidamari）のまま
     open(f'{d}/MARUMIE Cinema Preset.xmp', 'w', encoding='utf-8').write(
-        preset('MARUMIE Cinema', HIDAMARI, hidamari_look('0.3'), 'MARUMIE', uid_name='MARUMIE Hidamari'))
+        preset('MARUMIE Cinema', HIDAMARI, hidamari_look('0.5'), 'MARUMIE', uid_name='MARUMIE Hidamari'))
     open(f'{d}/MARUMIE Nijimi Preset.xmp', 'w', encoding='utf-8').write(
         preset('MARUMIE Nijimi', NIJIMI, ADOBE_COLOR, 'Nijimi by stilllife / MARUMIE'))
+    open(f'{d}/MARUMIE Nijimi Pro Neg Preset.xmp', 'w', encoding='utf-8').write(
+        preset('MARUMIE Nijimi（Pro Neg）', dict(NIJIMI, CameraProfile='Camera Pro Neg Std'), '', 'Nijimi by stilllife / MARUMIE',
+               uid_name='MARUMIE Nijimi Pro Neg'))

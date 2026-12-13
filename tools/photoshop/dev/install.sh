@@ -12,6 +12,7 @@ cp "$SRC"/../../assets/luts/MARUMIE_Hidamari_33.cube "$DST"/   # Lightroom・Cam
 ls "$DST" | wc -l
 # Lightroom Classic・Camera Raw のプロファイル（Camera Raw の設定フォルダに置く。Lightroom は開き直すと出てくる）
 cp "$SRC"/../../assets/luts/MARUMIE_Cinema_Profile.xmp "$HOME/Library/Application Support/Adobe/CameraRaw/Settings/MARUMIE Cinema.xmp"
-# Lightroom Classic・Camera Raw の現像プリセット（グループ「MARUMIE」：Cinema（= Hidamari）適用量 30 ＋ 粒子＋カーブ／Nijimi）
+# Lightroom Classic・Camera Raw の現像プリセット（グループ「MARUMIE」：Cinema（= Hidamari）適用量 50 ＋ 粒子＋カーブ／Nijimi）
 cp "$SRC"/../../assets/luts/MARUMIE_Cinema_Preset.xmp "$HOME/Library/Application Support/Adobe/CameraRaw/Settings/MARUMIE Cinema Preset.xmp"
 cp "$SRC"/../../assets/luts/MARUMIE_Nijimi_Preset.xmp "$HOME/Library/Application Support/Adobe/CameraRaw/Settings/MARUMIE Nijimi Preset.xmp"
+cp "$SRC"/../../assets/luts/MARUMIE_Nijimi_Pro_Neg_Preset.xmp "$HOME/Library/Application Support/Adobe/CameraRaw/Settings/MARUMIE Nijimi Pro Neg Preset.xmp"

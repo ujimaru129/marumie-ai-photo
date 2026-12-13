@@ -87,7 +87,7 @@
    <crs:Look>
     <rdf:Description
      crs:Name="MARUMIE Cinema"
-     crs:Amount="0.3"
+     crs:Amount="0.5"
      crs:UUID="278E22D674A45BF7BEBC834C0E43B160"
      crs:SupportsAmount="true"
      crs:SupportsMonochrome="false"
