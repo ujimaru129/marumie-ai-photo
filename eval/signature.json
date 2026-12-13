@@ -8,6 +8,10 @@
     "lut": "MARUMIE_Matte",
     "strength": 1
   },
+  "cinema": {
+    "lut": "MARUMIE_Cinema",
+    "strength": 1
+  },
   "night": {
     "lut": "MARUMIE_NightTeal_Smoky",
     "strength": 0.7
@@ -18,7 +22,10 @@
     "golden_hour": "night",
     "day_flash": "day",
     "korean_studio": null,
-    "cafe_window": null,
+    "cafe_window": {
+      "lut": "cinema",
+      "grain": 0.15
+    },
     "photobooth": "day",
     "magazine_cover": "day",
     "tokyo_crossing": "day",

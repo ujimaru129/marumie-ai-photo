@@ -13,6 +13,7 @@ const ASSETS = {
   day: require('@/assets/luts/MARUMIE_Day.png'),
   night: require('@/assets/luts/MARUMIE_Night.png'),
   matte: require('@/assets/luts/MARUMIE_Matte.png'),
+  cinema: require('@/assets/luts/MARUMIE_Cinema.png'),
   lockupInk: require('@/assets/brand/booth-lockup-ink.png'),
   lockupPaper: require('@/assets/brand/booth-lockup-paper.png'),
   wordmarkInk: require('@/assets/brand/wordmark-ink.png'),
@@ -80,7 +81,9 @@ function customTitle(options: Record<string, string>): string | null {
 export async function finishPhoto(uri: string, style: Style, options: Record<string, string>, name: string): Promise<string> {
   let img = await loadUri(uri);
   const f = finishOf(style, options);
-  const lut = f?.lut ? await asset(/Matte/i.test(f.lut) ? ASSETS.matte : /Night/i.test(f.lut) ? ASSETS.night : ASSETS.day) : null;
+  const lut = f?.lut
+    ? await asset(/Cinema/i.test(f.lut) ? ASSETS.cinema : /Matte/i.test(f.lut) ? ASSETS.matte : /Night/i.test(f.lut) ? ASSETS.night : ASSETS.day)
+    : null;
   // 肌の自動補正（なめらかに・赤みを抑える・影を少し明るく）。色の仕上げより前、AI が作ったままの写真にかける
   const rk = f?.retouch ?? 1;
   if (rk > 0) {

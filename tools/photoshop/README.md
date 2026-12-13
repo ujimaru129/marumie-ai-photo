@@ -248,3 +248,14 @@ Lightroom Classic の現像プリセット（グループ「MARUMIE」、install
 
 ---
 開発・引き継ぎ用の資料は `HANDOFF.md`、作り直し・テスト用のツールは `dev/` にあります。
+
+## ほかのシステムに渡す（MARUMIE AI PHOTO など）
+
+Lightroom のプリセット（.xmp）は Adobe でしか読めないので、ほかのシステムには **Camera Raw の計算をそのまま焼き込んだ LUT** を渡す。
+
+- `assets/luts/MARUMIE_Cinema_33.cube` / `_65.cube` … MARUMIE Cinema（Hidamari の色 50% ＋ トーンカーブ）をまとめたもの。入力・出力とも sRGB、強さ 100% でかける
+- `app/assets/luts/MARUMIE_Cinema.png` … アプリ用の帯（33³ を 1089×33、行 = G・列 = B×33 + R）。`eval/signature.json` の `"cinema"` で使える
+- 粒子は LUT にできないので入っていない（アプリでは `grain` で足す）
+- 書き出し済みの sRGB 画像用。Raw に Lightroom でかけたときとは土台の色の作り方が違うので、完全には一致しない
+- 作り直し：`python3 tools/photoshop/dev/bake_preset_lut.py assets/luts/MARUMIE_Cinema_Preset.xmp MARUMIE_Cinema assets/luts app/assets/luts`（Photoshop が必要）
+
