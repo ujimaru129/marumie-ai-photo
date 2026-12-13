@@ -75,6 +75,22 @@
       "lut": null,
       "grain": 0.3,
       "soft": 1
+    },
+    "set_retro_tv": {
+      "lut": null,
+      "grain": 0.15
+    },
+    "set_cellophane": {
+      "lut": null,
+      "grain": 0.15
+    },
+    "set_bubbles": {
+      "lut": null,
+      "grain": 0.15
+    },
+    "set_pastel_pop": {
+      "lut": null,
+      "grain": 0.15
     }
   }
 }
