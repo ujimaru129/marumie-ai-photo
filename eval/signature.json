@@ -81,8 +81,8 @@
       "grain": 0.35
     },
     "set_balloons": {
-      "lut": "day",
-      "strength": 0.4,
+      "lut": "night",
+      "strength": 0.3,
       "grain": 0.35
     },
     "set_bubbles": {
