@@ -215,7 +215,7 @@ Lightroom Classic で使うとき：
 Lightroom Classic の現像プリセット（グループ「MARUMIE」、install.sh が Camera Raw の設定フォルダに置く）：
 - **MARUMIE Cinema** … プロファイル MARUMIE Cinema（適用量 50）＋ 粒子（量 15・サイズ 25・粗さ 50）＋ トーンカーブの範囲（ハイライト −5・ライト 0・ダーク −18・シャドウ +5、区切り 20 / 60 / 76）
 - **MARUMIE Nijimi** … stilllife さんの Nijimi と同じ数値（Photoshop の Nijimi Finish と同じ）。プロファイルは Adobe カラーにする（元のプリセットはプロファイルを指定していないので、Raw の初期値の Adobe カラーで作られたものとして扱う。Cinema から切り替えたときに Cinema のプロファイルが残らないようにするため）
-- **MARUMIE Nijimi（Pro Neg）** … Nijimi と同じ数値で、プロファイルは富士フイルムの「カメラ Pro Neg Std」。Pro Neg Std で撮っているときに、土台の色を変えずに Nijimi をかけたいとき用（富士フイルムの Raw だけ）
+- **MARUMIE Nijimi（Pro Neg）** … Nijimi の強さを半分にした数値（コントラスト +13、グロー 40、粒子 11 など。色相・粒子のサイズなどはそのまま）で、プロファイルは富士フイルムの「カメラ Pro Neg Std」。Pro Neg Std で撮っているときに、土台の色を変えずに Nijimi をかけたいとき用（富士フイルムの Raw だけ）
 - 2 つとも同じ項目を書いているので、切り替えても前のプリセットの設定は残りません（Cinema は Nijimi の項目を 0 に、Nijimi はトーンカーブの範囲を初期値に戻す）。
 - 切り替え：現像モジュール左の「プリセット」でクリック（マウスを乗せるとナビゲーターで下見）。テザー撮影ではテザーバーの「現像設定」で選ぶと、次からの写真に自動でかかる。
 

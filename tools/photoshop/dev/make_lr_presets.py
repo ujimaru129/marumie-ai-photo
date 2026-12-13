@@ -1,7 +1,7 @@
 # Lightroom Classic / Camera Raw の現像プリセットを 2 つ作る（グループ「MARUMIE」）。
 #   MARUMIE Cinema … プロファイル MARUMIE Cinema（= Photoshop の Hidamari の LUT、適用量 50）＋ 粒子 15/25/50 ＋ トーンカーブ（範囲）
 #   MARUMIE Nijimi   … stilllife さんの Nijimi と同じ数値（Photoshop の Nijimi Finish と同じ）。プロファイルは Adobe カラー
-#   MARUMIE Nijimi（Pro Neg） … 同じ数値で、プロファイルは富士フイルムの「Camera Pro Neg Std」（富士フイルムの Raw 用）。
+#   MARUMIE Nijimi（Pro Neg） … 強さを半分にした数値（half()）で、プロファイルは富士フイルムの「Camera Pro Neg Std」（富士フイルムの Raw 用）。
 #     書き方は Lightroom が保存した FT Classic Chrome.xmp と同じ（crs:CameraProfile だけ、Look なし）
 # どちらのプリセットも同じ項目の組を必ず書く（相手のプリセットの数値を 0 に戻す）。
 # こうしておくと、Hidamari ⇄ Nijimi を切り替えても前の設定が残らない。
@@ -27,6 +27,21 @@ NIJIMI = {
 NEUTRAL = {k: '0' for k in NIJIMI}
 NEUTRAL.update({'ColorGradeBlending': '50', 'GrainSize': '25', 'GrainFrequency': '50',
                 'GlowRange': '50', 'GlowSpread': '50', 'GlowStyle': '0', 'GlowDirectionalSoftness': '50'})
+# 強さを半分にした Nijimi（Pro Neg 版で使う。ユーザーの希望 2026-12-14「全体を 50%」）。
+# 量の項目だけ 0 に向けて半分にする（四捨五入は 0 から遠い側）。色相・ブレンド・粒子のサイズと粗さ・グローの範囲などはそのまま。
+HALF_KEYS = ('Contrast2012', 'Highlights2012', 'Blacks2012', 'Vibrance',
+             'SplitToningShadowSaturation', 'ColorGradeMidtoneSat', 'SplitToningHighlightSaturation', 'SplitToningBalance',
+             'HueAdjustmentBlue', 'HueAdjustmentAqua', 'HueAdjustmentGreen',
+             'SaturationAdjustmentGreen', 'SaturationAdjustmentYellow', 'SaturationAdjustmentRed',
+             'LuminanceAdjustmentRed', 'LuminanceAdjustmentBlue', 'GrainAmount', 'Glow')
+
+def half(values):
+    out = dict(values)
+    for k in HALF_KEYS:
+        v = int(values[k]); h = (abs(v) + 1) // 2 * (1 if v >= 0 else -1)
+        out[k] = ('+%d' % h) if values[k].startswith('+') and h > 0 else str(h)
+    return out
+
 # トーンカーブ（範囲）。Hidamari はユーザーが Lightroom で決めた値（2026-12-14）、Nijimi は初期値に戻す
 CURVE_HIDAMARI = {'ParametricHighlights': '-5', 'ParametricLights': '0', 'ParametricDarks': '-18', 'ParametricShadows': '+5',
                   'ParametricShadowSplit': '20', 'ParametricMidtoneSplit': '60', 'ParametricHighlightSplit': '76'}
@@ -126,5 +141,5 @@ if __name__ == '__main__':
     open(f'{d}/MARUMIE Nijimi Preset.xmp', 'w', encoding='utf-8').write(
         preset('MARUMIE Nijimi', NIJIMI, ADOBE_COLOR, 'Nijimi by stilllife / MARUMIE'))
     open(f'{d}/MARUMIE Nijimi Pro Neg Preset.xmp', 'w', encoding='utf-8').write(
-        preset('MARUMIE Nijimi（Pro Neg）', dict(NIJIMI, CameraProfile='Camera Pro Neg Std'), '', 'Nijimi by stilllife / MARUMIE',
+        preset('MARUMIE Nijimi（Pro Neg）', dict(half(NIJIMI), CameraProfile='Camera Pro Neg Std'), '', 'Nijimi by stilllife / MARUMIE',
                uid_name='MARUMIE Nijimi Pro Neg'))
