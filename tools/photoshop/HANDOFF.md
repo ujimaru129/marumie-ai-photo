@@ -120,6 +120,7 @@
 - Nijimi Finish：合成の夜景（暗い背景・肌・白い光の点・緑と青）で、影が青く・緑がティール寄り・粒子あり、光のまわりだけ赤橙ににじみ、肌は光らない。Photoshop 2027（28.0.1）・Camera Raw 19.0.1 で、元の Nijimi.xmp を渡したときと画素の差 0。古い Camera Raw 用の分かれ道も（強制して）動作確認。`app.doAction('Nijimi Finish','MARUMIE')` で再生も確認
 - Hidamari Finish（2026-12-14、Photoshop 2027）：人物写真 2 枚の縮小複製（1400px）に `app.doAction('Hidamari Finish','MARUMIE')`。レイヤー構成どおり。粒子を隠した結果と、Python で .cube をかけた結果の差は平均 0.7 レベル（99% 点で 3）。ProPhoto RGB の書類では sRGB より色が強めに出る（LUT は書類の数値に直接かかるため）。ユーザー判断「このままでいい」
 - Hidamari のプロファイル（2026-12-14）：`dev/make_hidamari_profile.py` で Adobe の LUT プロファイルと同じ形（crs:RGBTable）の .xmp を作り、`~/Library/Application Support/Adobe/CameraRaw/Settings/MARUMIE Hidamari.xmp` に置いた。Camera Raw フィルターの `XMPp` に `<crs:Look>`＋`<crs:Parameters>`（表を埋め込んだ形）で渡すと、.cube の計算との差は平均 0.25 レベル（合成チャート・人物写真の縮小とも）。UUID だけの参照（Stubbed）では、Photoshop を起動したままだと効かなかった（プロファイル一覧は起動時に読むため、と思われる）。Lightroom Classic を開き直すと一覧に出ることを、ユーザーが確認した（2026-12-14）
+- Lightroom の現像プリセット 2 つ（2026-12-14、`dev/make_lr_presets.py`）：MARUMIE Hidamari（プロファイル 適用量 50 ＝ `crs:Amount="0.5"`、表も埋め込み ＋ 粒子 15/25/50）と MARUMIE Nijimi（Nijimi.xmp と同じ数値＋プロファイル Adobe カラー）。切り替えで設定が残らないよう、両方に同じ項目の組を書く。Camera Raw フィルターで、Nijimi プリセットは元の Nijimi.xmp と画素の差 0、Hidamari は元とプロファイル 100% のちょうど中間を確認。置き場所は `~/Library/Application Support/Adobe/CameraRaw/Settings/MARUMIE {Hidamari,Nijimi} Preset.xmp`。Lightroom Classic 16.0.1 で 2 つとも出ることをユーザーが確認した
 - Nijimi Finish を実際の人物写真 2 枚の複製で（2026-12-13、原寸で 1.3 秒）。ユーザー判断「このままでいい」（グローは 80 のまま）
   - 白背景の昼の写真：背景全体が桃色寄りの暖色に（グローが広い明るい所に反応）、白い刺繍に赤橙のにじみ。肌の色はほぼ変わらず
   - 夜の街の写真：影・服が青緑寄りに沈む。ピントの外れた街灯・看板はふちが柔らかく、にじみはごく弱い

@@ -212,6 +212,12 @@ Lightroom Classic で使うとき：
 - 中身は .cube と同じ LUT（32 分割、sRGB）。Camera Raw でかけた色と .cube の計算の差は平均 0.25 レベル。
 - 別の Mac・Lightroom（クラウド版）では、Lightroom の「ファイル > プロファイルとプリセットを読み込み」で `MARUMIE_Hidamari_Profile.xmp`（リポジトリの assets/luts）を選ぶ。
 
+Lightroom Classic の現像プリセット（グループ「MARUMIE」、install.sh が Camera Raw の設定フォルダに置く）：
+- **MARUMIE Hidamari** … プロファイル MARUMIE Hidamari（適用量 50）＋ 粒子（量 15・サイズ 25・粗さ 50）
+- **MARUMIE Nijimi** … stilllife さんの Nijimi と同じ数値（Photoshop の Nijimi Finish と同じ）。プロファイルは Adobe カラーにする
+- 2 つとも同じ項目を書いているので、切り替えても前のプリセットの設定は残りません（Hidamari は Nijimi の項目を 0 に戻す）。
+- 切り替え：現像モジュール左の「プリセット」でクリック（マウスを乗せるとナビゲーターで下見）。テザー撮影ではテザーバーの「現像設定」で選ぶと、次からの写真に自動でかかる。
+
 ### SNS Export
 
 開いている写真から、次の2枚を書き出します（元の写真は変えない）。保存先は写真と同じフォルダの「MARUMIE_SNS」（まだ保存していない写真はデスクトップの MARUMIE_SNS）。
@@ -229,6 +235,7 @@ Lightroom Classic で使うとき：
 ## 作り直すとき（開発用）
 
 - `dev/make_hidamari_profile.py`：Hidamari の LUT を Lightroom / Camera Raw のプロファイル（`crs:RGBTable` 入りの .xmp）にする。
+- `dev/make_lr_presets.py`：Lightroom の現像プリセット MARUMIE Hidamari / MARUMIE Nijimi を作る。
 - `cube2icc.py`：.cube を `.icc` に変換する（`python3 cube2icc.py 元.cube 出力.icc "名前"`）。
   Photoshop は、スクリプトから .cube のデータを渡しても色を変えないため、デバイスリンクの ICC にして渡している。
 - `MARUMIE_lib.jsxinc` は、レタッチ用スクリプトの共通部品（`#include` で読み込む）。`.jsx` と同じフォルダに置く。

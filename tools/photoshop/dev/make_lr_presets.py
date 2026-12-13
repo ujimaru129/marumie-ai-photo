@@ -1,0 +1,118 @@
+# Lightroom Classic / Camera Raw の現像プリセットを 2 つ作る（グループ「MARUMIE」）。
+#   MARUMIE Hidamari … プロファイル MARUMIE Hidamari（適用量 50）＋ 粒子 15/25/50
+#   MARUMIE Nijimi   … stilllife さんの Nijimi と同じ数値（Photoshop の Nijimi Finish と同じ）。プロファイルは Adobe カラー
+# どちらのプリセットも同じ項目の組を必ず書く（相手のプリセットの数値を 0 に戻す）。
+# こうしておくと、Hidamari ⇄ Nijimi を切り替えても前の設定が残らない。
+# 使い方: python3 make_lr_presets.py <出力フォルダ>
+import re, sys, uuid
+sys.path.insert(0, __file__.rsplit('/', 1)[0])
+from make_hidamari_profile import profile_xmp
+
+NIJIMI = {
+    'Contrast2012': '+25', 'Highlights2012': '-15', 'Blacks2012': '-5', 'Vibrance': '-5',
+    'SplitToningShadowHue': '228', 'SplitToningShadowSaturation': '26',
+    'ColorGradeMidtoneHue': '183', 'ColorGradeMidtoneSat': '9',
+    'SplitToningHighlightHue': '50', 'SplitToningHighlightSaturation': '8',
+    'SplitToningBalance': '-15', 'ColorGradeBlending': '50',
+    'HueAdjustmentBlue': '-12', 'HueAdjustmentAqua': '-5', 'HueAdjustmentGreen': '+12',
+    'SaturationAdjustmentGreen': '-20', 'SaturationAdjustmentYellow': '-10', 'SaturationAdjustmentRed': '+5',
+    'LuminanceAdjustmentRed': '-8', 'LuminanceAdjustmentBlue': '-5',
+    'GrainAmount': '22', 'GrainSize': '30', 'GrainFrequency': '45',
+    'Glow': '80', 'GlowRange': '55', 'GlowWarmth': '0', 'GlowSpread': '30', 'GlowStyle': '2',
+    'GlowDirection': '0', 'GlowDirectionalSoftness': '50',
+}
+# 「何もしない」値（Hidamari 側で Nijimi の項目を戻すため）
+NEUTRAL = {k: '0' for k in NIJIMI}
+NEUTRAL.update({'ColorGradeBlending': '50', 'GrainSize': '25', 'GrainFrequency': '50',
+                'GlowRange': '50', 'GlowSpread': '50', 'GlowStyle': '0', 'GlowDirectionalSoftness': '50'})
+HIDAMARI = dict(NEUTRAL, GrainAmount='15', GrainSize='25', GrainFrequency='50')
+
+ADOBE_COLOR = '''   <crs:Look>
+    <rdf:Description
+     crs:Name="Adobe Color"
+     crs:Amount="1"
+     crs:UUID="B952C231111CD8E0ECCF14B86BAA7077"
+     crs:SupportsAmount="false"
+     crs:SupportsMonochrome="false"
+     crs:SupportsOutputReferred="false"
+     crs:Copyright="© 2018 Adobe Systems, Inc."
+     crs:Stubbed="true">
+    <crs:Group>
+     <rdf:Alt>
+      <rdf:li xml:lang="x-default">Profiles</rdf:li>
+     </rdf:Alt>
+    </crs:Group>
+    </rdf:Description>
+   </crs:Look>
+'''
+
+def hidamari_look(amount):
+    xmp, uid, h = profile_xmp()
+    table = re.search(r'crs:Table_%s="([^"]+)"' % h, xmp).group(1)
+    return f'''   <crs:Look>
+    <rdf:Description
+     crs:Name="MARUMIE Hidamari"
+     crs:Amount="{amount}"
+     crs:UUID="{uid}"
+     crs:SupportsAmount="true"
+     crs:SupportsMonochrome="false"
+     crs:SupportsOutputReferred="true"
+     crs:Copyright="MARUMIE">
+    <crs:Group>
+     <rdf:Alt>
+      <rdf:li xml:lang="x-default">MARUMIE</rdf:li>
+     </rdf:Alt>
+    </crs:Group>
+    <crs:Parameters>
+     <rdf:Description
+      crs:Version="19.0"
+      crs:ProcessVersion="15.4"
+      crs:ConvertToGrayscale="False"
+      crs:RGBTable="{h}"
+      crs:Table_{h}="{table}"/>
+    </crs:Parameters>
+    </rdf:Description>
+   </crs:Look>
+'''
+
+def preset(name, values, look, copyright):
+    uid = uuid.uuid5(uuid.NAMESPACE_URL, 'marumie/preset/' + name).hex.upper()
+    alt = lambda tag, v: f'   <crs:{tag}>\n    <rdf:Alt>\n     <rdf:li xml:lang="x-default">{v}</rdf:li>\n    </rdf:Alt>\n   </crs:{tag}>\n'
+    attrs = ''.join(f'   crs:{k}="{v}"\n' for k, v in values.items())
+    return ('<x:xmpmeta xmlns:x="adobe:ns:meta/" x:xmptk="Adobe XMP Core 7.0">\n'
+            ' <rdf:RDF xmlns:rdf="http://www.w3.org/1999/02/22-rdf-syntax-ns#">\n'
+            '  <rdf:Description rdf:about=""\n'
+            '    xmlns:crs="http://ns.adobe.com/camera-raw-settings/1.0/"\n'
+            '   crs:PresetType="Normal"\n'
+            '   crs:Cluster=""\n'
+            f'   crs:UUID="{uid}"\n'
+            '   crs:SupportsAmount2="True"\n'
+            '   crs:SupportsAmount="True"\n'
+            '   crs:SupportsColor="True"\n'
+            '   crs:SupportsMonochrome="True"\n'
+            '   crs:SupportsHighDynamicRange="True"\n'
+            '   crs:SupportsNormalDynamicRange="True"\n'
+            '   crs:SupportsSceneReferred="True"\n'
+            '   crs:SupportsOutputReferred="True"\n'
+            '   crs:RequiresRGBTables="False"\n'
+            '   crs:ShowInPresets="True"\n'
+            '   crs:ShowInQuickActions="False"\n'
+            '   crs:CameraModelRestriction=""\n'
+            f'   crs:Copyright="{copyright}"\n'
+            '   crs:ContactInfo=""\n'
+            '   crs:Version="19.0"\n'
+            '   crs:ProcessVersion="15.4"\n'
+            + attrs +
+            '   crs:HasSettings="True">\n'
+            + alt('Name', name) + alt('ShortName', '') + alt('SortName', '') + alt('Group', 'MARUMIE') + alt('Description', '')
+            + look +
+            '  </rdf:Description>\n'
+            ' </rdf:RDF>\n'
+            '</x:xmpmeta>\n')
+
+if __name__ == '__main__':
+    d = sys.argv[1] if len(sys.argv) > 1 else '.'
+    open(f'{d}/MARUMIE Hidamari Preset.xmp', 'w', encoding='utf-8').write(
+        preset('MARUMIE Hidamari', HIDAMARI, hidamari_look('0.5'), 'MARUMIE'))
+    open(f'{d}/MARUMIE Nijimi Preset.xmp', 'w', encoding='utf-8').write(
+        preset('MARUMIE Nijimi', NIJIMI, ADOBE_COLOR, 'Nijimi by stilllife / MARUMIE'))
