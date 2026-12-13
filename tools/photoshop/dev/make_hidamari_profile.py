@@ -34,10 +34,12 @@ def encode(raw):
             s.append(ENC[v % 85]); v //= 85
     return ''.join(s)
 
-def profile_xmp(name='MARUMIE Hidamari', group='MARUMIE'):
+# Lightroom では「MARUMIE Cinema」という名前で出す（中身は Photoshop の Hidamari と同じ LUT）。
+# ID は最初の名前（MARUMIE Hidamari）から作ったものを変えない（これをかけた写真が迷子にならないように）。
+def profile_xmp(name='MARUMIE Cinema', group='MARUMIE'):
     raw = table_bytes()
     h = hashlib.md5(raw).hexdigest().upper()
-    uid = uuid.uuid5(uuid.NAMESPACE_URL, 'marumie/' + name).hex.upper()
+    uid = uuid.uuid5(uuid.NAMESPACE_URL, 'marumie/MARUMIE Hidamari').hex.upper()
     alt = lambda tag, v: f'   <crs:{tag}>\n    <rdf:Alt>\n     <rdf:li xml:lang="x-default">{v}</rdf:li>\n    </rdf:Alt>\n   </crs:{tag}>\n'
     return (
         '<x:xmpmeta xmlns:x="adobe:ns:meta/" x:xmptk="Adobe XMP Core 7.0">\n'

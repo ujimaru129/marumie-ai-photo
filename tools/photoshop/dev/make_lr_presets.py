@@ -1,5 +1,5 @@
 # Lightroom Classic / Camera Raw の現像プリセットを 2 つ作る（グループ「MARUMIE」）。
-#   MARUMIE Hidamari … プロファイル MARUMIE Hidamari（適用量 50）＋ 粒子 15/25/50 ＋ トーンカーブ（範囲）
+#   MARUMIE Cinema … プロファイル MARUMIE Cinema（= Photoshop の Hidamari の LUT、適用量 30）＋ 粒子 15/25/50 ＋ トーンカーブ（範囲）
 #   MARUMIE Nijimi   … stilllife さんの Nijimi と同じ数値（Photoshop の Nijimi Finish と同じ）。プロファイルは Adobe カラー
 # どちらのプリセットも同じ項目の組を必ず書く（相手のプリセットの数値を 0 に戻す）。
 # こうしておくと、Hidamari ⇄ Nijimi を切り替えても前の設定が残らない。
@@ -57,7 +57,7 @@ def hidamari_look(amount):
     table = re.search(r'crs:Table_%s="([^"]+)"' % h, xmp).group(1)
     return f'''   <crs:Look>
     <rdf:Description
-     crs:Name="MARUMIE Hidamari"
+     crs:Name="MARUMIE Cinema"
      crs:Amount="{amount}"
      crs:UUID="{uid}"
      crs:SupportsAmount="true"
@@ -81,8 +81,8 @@ def hidamari_look(amount):
    </crs:Look>
 '''
 
-def preset(name, values, look, copyright):
-    uid = uuid.uuid5(uuid.NAMESPACE_URL, 'marumie/preset/' + name).hex.upper()
+def preset(name, values, look, copyright, uid_name=None):
+    uid = uuid.uuid5(uuid.NAMESPACE_URL, 'marumie/preset/' + (uid_name or name)).hex.upper()
     alt = lambda tag, v: f'   <crs:{tag}>\n    <rdf:Alt>\n     <rdf:li xml:lang="x-default">{v}</rdf:li>\n    </rdf:Alt>\n   </crs:{tag}>\n'
     attrs = ''.join(f'   crs:{k}="{v}"\n' for k, v in values.items())
     return ('<x:xmpmeta xmlns:x="adobe:ns:meta/" x:xmptk="Adobe XMP Core 7.0">\n'
@@ -118,7 +118,8 @@ def preset(name, values, look, copyright):
 
 if __name__ == '__main__':
     d = sys.argv[1] if len(sys.argv) > 1 else '.'
-    open(f'{d}/MARUMIE Hidamari Preset.xmp', 'w', encoding='utf-8').write(
-        preset('MARUMIE Hidamari', HIDAMARI, hidamari_look('0.5'), 'MARUMIE'))
+    # ID は最初の名前（MARUMIE Hidamari）のまま
+    open(f'{d}/MARUMIE Cinema Preset.xmp', 'w', encoding='utf-8').write(
+        preset('MARUMIE Cinema', HIDAMARI, hidamari_look('0.3'), 'MARUMIE', uid_name='MARUMIE Hidamari'))
     open(f'{d}/MARUMIE Nijimi Preset.xmp', 'w', encoding='utf-8').write(
         preset('MARUMIE Nijimi', NIJIMI, ADOBE_COLOR, 'Nijimi by stilllife / MARUMIE'))

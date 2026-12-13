@@ -205,17 +205,17 @@ stilllife さんの Lightroom プリセット「Nijimi」（CineStill 800T 風�
 LUT は数値を直接変えるので、ProPhoto RGB や Adobe RGB の書類では sRGB の書類より色が少し強く出ます（Day / Night も同じ）。
 
 Lightroom Classic で使うとき：
-- プロファイル「MARUMIE Hidamari」（グループ「MARUMIE」）を、Camera Raw の設定フォルダ
-  （`~/Library/Application Support/Adobe/CameraRaw/Settings/MARUMIE Hidamari.xmp`）に入れてあります（install.sh が置く）。
+- Lightroom では「**MARUMIE Cinema**」という名前です（中身は Hidamari と同じ LUT）。プロファイル「MARUMIE Cinema」（グループ「MARUMIE」）を、Camera Raw の設定フォルダ
+  （`~/Library/Application Support/Adobe/CameraRaw/Settings/MARUMIE Cinema.xmp`）に入れてあります（install.sh が置く）。
 - Lightroom Classic を開き直すと、現像モジュールの「プロファイル」の一覧（参照）に出てきます。量のスライダーで 0〜200% に調整できます。
 - 粒子は Lightroom の「粒子」で足す（量 15〜20 くらい）。
 - 中身は .cube と同じ LUT（32 分割、sRGB）。Camera Raw でかけた色と .cube の計算の差は平均 0.25 レベル。
-- 別の Mac・Lightroom（クラウド版）では、Lightroom の「ファイル > プロファイルとプリセットを読み込み」で `MARUMIE_Hidamari_Profile.xmp`（リポジトリの assets/luts）を選ぶ。
+- 別の Mac・Lightroom（クラウド版）では、Lightroom の「ファイル > プロファイルとプリセットを読み込み」で `MARUMIE_Cinema_Profile.xmp`（リポジトリの assets/luts）を選ぶ。
 
 Lightroom Classic の現像プリセット（グループ「MARUMIE」、install.sh が Camera Raw の設定フォルダに置く）：
-- **MARUMIE Hidamari** … プロファイル MARUMIE Hidamari（適用量 50）＋ 粒子（量 15・サイズ 25・粗さ 50）＋ トーンカーブの範囲（ハイライト −5・ライト 0・ダーク −18・シャドウ +5、区切り 20 / 60 / 76）
-- **MARUMIE Nijimi** … stilllife さんの Nijimi と同じ数値（Photoshop の Nijimi Finish と同じ）。プロファイルは Adobe カラーにする
-- 2 つとも同じ項目を書いているので、切り替えても前のプリセットの設定は残りません（Hidamari は Nijimi の項目を 0 に、Nijimi はトーンカーブの範囲を初期値に戻す）。
+- **MARUMIE Cinema** … プロファイル MARUMIE Cinema（適用量 30）＋ 粒子（量 15・サイズ 25・粗さ 50）＋ トーンカーブの範囲（ハイライト −5・ライト 0・ダーク −18・シャドウ +5、区切り 20 / 60 / 76）
+- **MARUMIE Nijimi** … stilllife さんの Nijimi と同じ数値（Photoshop の Nijimi Finish と同じ）。プロファイルは Adobe カラーにする（元のプリセットはプロファイルを指定していないので、Raw の初期値の Adobe カラーで作られたものとして扱う。Cinema から切り替えたときに Cinema のプロファイルが残らないようにするため）
+- 2 つとも同じ項目を書いているので、切り替えても前のプリセットの設定は残りません（Cinema は Nijimi の項目を 0 に、Nijimi はトーンカーブの範囲を初期値に戻す）。
 - 切り替え：現像モジュール左の「プリセット」でクリック（マウスを乗せるとナビゲーターで下見）。テザー撮影ではテザーバーの「現像設定」で選ぶと、次からの写真に自動でかかる。
 
 ### SNS Export
@@ -235,7 +235,7 @@ Lightroom Classic の現像プリセット（グループ「MARUMIE」、install
 ## 作り直すとき（開発用）
 
 - `dev/make_hidamari_profile.py`：Hidamari の LUT を Lightroom / Camera Raw のプロファイル（`crs:RGBTable` 入りの .xmp）にする。
-- `dev/make_lr_presets.py`：Lightroom の現像プリセット MARUMIE Hidamari / MARUMIE Nijimi を作る。
+- `dev/make_lr_presets.py`：Lightroom の現像プリセット MARUMIE Cinema（= Hidamari）/ MARUMIE Nijimi を作る。
 - `cube2icc.py`：.cube を `.icc` に変換する（`python3 cube2icc.py 元.cube 出力.icc "名前"`）。
   Photoshop は、スクリプトから .cube のデータを渡しても色を変えないため、デバイスリンクの ICC にして渡している。
 - `MARUMIE_lib.jsxinc` は、レタッチ用スクリプトの共通部品（`#include` で読み込む）。`.jsx` と同じフォルダに置く。
