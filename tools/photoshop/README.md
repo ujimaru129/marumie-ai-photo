@@ -216,7 +216,11 @@ Lightroom Classic の現像プリセット（グループ「MARUMIE」、install
 - **MARUMIE Cinema** … プロファイル MARUMIE Cinema（適用量 50）＋ 粒子（量 15・サイズ 25・粗さ 50）＋ トーンカーブの範囲（ハイライト −5・ライト 0・ダーク −18・シャドウ +5、区切り 20 / 60 / 76）
 - **MARUMIE Nijimi** … stilllife さんの Nijimi と同じ数値（Photoshop の Nijimi Finish と同じ）。プロファイルは Adobe カラーにする（元のプリセットはプロファイルを指定していないので、Raw の初期値の Adobe カラーで作られたものとして扱う。Cinema から切り替えたときに Cinema のプロファイルが残らないようにするため）
 - **MARUMIE Nijimi（Pro Neg）** … Nijimi の強さを半分にした数値（コントラスト +13、グロー 40、粒子 11 など。色相・粒子のサイズなどはそのまま）で、プロファイルは富士フイルムの「カメラ Pro Neg Std」。Pro Neg Std で撮っているときに、土台の色を変えずに Nijimi をかけたいとき用（富士フイルムの Raw だけ）
-- 2 つとも同じ項目を書いているので、切り替えても前のプリセットの設定は残りません（Cinema は Nijimi の項目を 0 に、Nijimi はトーンカーブの範囲を初期値に戻す）。
+- **MARUMIE Astia Portrait** … 肌を少し明るく・白く見せる、きれいめのポートレート用（富士フイルムの Raw 用）。プロファイルは「カメラ ASTIA/Soft」。
+  コントラスト +5・ハイライト −12・白 +6・黒 −8、テクスチャ −12・明瞭度 −6・彩度 −4、
+  HSL：オレンジ（肌）輝度 +33・彩度 −24／レッド 輝度 +12・彩度 −12／イエロー 輝度 +10・彩度 −18（赤み・黄みを抑えて肌を白く。茶色い髪も少し明るく淡くなる）、
+  カラーグレーディング：シャドウ 35°/5（暖色）・ハイライト 210°/3、トーンカーブ（範囲）ライト +5・ダーク −3・シャドウ −4。粒子なし
+- どのプリセットも同じ項目を書いているので、切り替えても前のプリセットの設定は残りません（Cinema は Nijimi の項目を 0 に、Nijimi はトーンカーブの範囲を初期値に戻す）。
 - 切り替え：現像モジュール左の「プリセット」でクリック（マウスを乗せるとナビゲーターで下見）。テザー撮影ではテザーバーの「現像設定」で選ぶと、次からの写真に自動でかかる。
 
 ### SNS Export
@@ -236,7 +240,7 @@ Lightroom Classic の現像プリセット（グループ「MARUMIE」、install
 ## 作り直すとき（開発用）
 
 - `dev/make_hidamari_profile.py`：Hidamari の LUT を Lightroom / Camera Raw のプロファイル（`crs:RGBTable` 入りの .xmp）にする。
-- `dev/make_lr_presets.py`：Lightroom の現像プリセット MARUMIE Cinema（= Hidamari）/ MARUMIE Nijimi / MARUMIE Nijimi（Pro Neg）を作る。
+- `dev/make_lr_presets.py`：Lightroom の現像プリセット MARUMIE Cinema（= Hidamari）/ MARUMIE Nijimi / MARUMIE Nijimi（Pro Neg）/ MARUMIE Astia Portrait を作る。
 - `cube2icc.py`：.cube を `.icc` に変換する（`python3 cube2icc.py 元.cube 出力.icc "名前"`）。
   Photoshop は、スクリプトから .cube のデータを渡しても色を変えないため、デバイスリンクの ICC にして渡している。
 - `MARUMIE_lib.jsxinc` は、レタッチ用スクリプトの共通部品（`#include` で読み込む）。`.jsx` と同じフォルダに置く。

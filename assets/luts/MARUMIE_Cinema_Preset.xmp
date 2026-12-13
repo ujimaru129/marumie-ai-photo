@@ -58,6 +58,18 @@
    crs:ParametricShadowSplit="20"
    crs:ParametricMidtoneSplit="60"
    crs:ParametricHighlightSplit="76"
+   crs:Shadows2012="0"
+   crs:Whites2012="0"
+   crs:Texture="0"
+   crs:Clarity2012="0"
+   crs:Saturation="0"
+   crs:HueAdjustmentRed="0"
+   crs:HueAdjustmentOrange="0"
+   crs:HueAdjustmentYellow="0"
+   crs:SaturationAdjustmentOrange="0"
+   crs:LuminanceAdjustmentOrange="0"
+   crs:LuminanceAdjustmentYellow="0"
+   crs:CameraProfile="Adobe Standard"
    crs:HasSettings="True">
    <crs:Name>
     <rdf:Alt>

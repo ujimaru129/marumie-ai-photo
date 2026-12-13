@@ -1,10 +1,12 @@
-# Lightroom Classic / Camera Raw の現像プリセットを 2 つ作る（グループ「MARUMIE」）。
+# Lightroom Classic / Camera Raw の現像プリセットを作る（グループ「MARUMIE」）。
 #   MARUMIE Cinema … プロファイル MARUMIE Cinema（= Photoshop の Hidamari の LUT、適用量 50）＋ 粒子 15/25/50 ＋ トーンカーブ（範囲）
 #   MARUMIE Nijimi   … stilllife さんの Nijimi と同じ数値（Photoshop の Nijimi Finish と同じ）。プロファイルは Adobe カラー
 #   MARUMIE Nijimi（Pro Neg） … 強さを半分にした数値（half()）で、プロファイルは富士フイルムの「Camera Pro Neg Std」（富士フイルムの Raw 用）。
 #     書き方は Lightroom が保存した FT Classic Chrome.xmp と同じ（crs:CameraProfile だけ、Look なし）
-# どちらのプリセットも同じ項目の組を必ず書く（相手のプリセットの数値を 0 に戻す）。
-# こうしておくと、Hidamari ⇄ Nijimi を切り替えても前の設定が残らない。
+#   MARUMIE Astia Portrait … 肌を少し明るく・白く見せるポートレート用。プロファイルは富士フイルムの「Camera ASTIA/Soft」（富士フイルムの Raw 用）。
+#     参考：GFX100S・アスティアで撮った窓明かりの人物写真（ユーザーが見せたもの。リポジトリには入れない）
+# どのプリセットも同じ項目の組を必ず書く（ほかのプリセットの数値を初期値に戻す）。
+# こうしておくと、プリセットを切り替えても前の設定が残らない。
 # 使い方: python3 make_lr_presets.py <出力フォルダ>
 import re, sys, uuid
 sys.path.insert(0, __file__.rsplit('/', 1)[0])
@@ -47,8 +49,29 @@ CURVE_HIDAMARI = {'ParametricHighlights': '-5', 'ParametricLights': '0', 'Parame
                   'ParametricShadowSplit': '20', 'ParametricMidtoneSplit': '60', 'ParametricHighlightSplit': '76'}
 CURVE_NEUTRAL = {'ParametricHighlights': '0', 'ParametricLights': '0', 'ParametricDarks': '0', 'ParametricShadows': '0',
                  'ParametricShadowSplit': '25', 'ParametricMidtoneSplit': '50', 'ParametricHighlightSplit': '75'}
-HIDAMARI = dict(NEUTRAL, GrainAmount='15', GrainSize='25', GrainFrequency='50', **CURVE_HIDAMARI)
-NIJIMI = dict(NIJIMI, **CURVE_NEUTRAL)
+# Astia Portrait で使う項目（ほかのプリセットではここを初期値に戻す）
+EXTRA_NEUTRAL = {k: '0' for k in (
+    'Shadows2012', 'Whites2012', 'Texture', 'Clarity2012', 'Saturation',
+    'HueAdjustmentRed', 'HueAdjustmentOrange', 'HueAdjustmentYellow',
+    'SaturationAdjustmentOrange', 'LuminanceAdjustmentOrange', 'LuminanceAdjustmentYellow')}
+# Cinema と Nijimi（Adobe カラー）は土台を Adobe Standard にそろえる（Astia / Pro Neg から切り替えたとき、富士の土台が残らないように）
+HIDAMARI = dict(NEUTRAL, GrainAmount='15', GrainSize='25', GrainFrequency='50', **CURVE_HIDAMARI, **EXTRA_NEUTRAL, CameraProfile='Adobe Standard')
+NIJIMI = dict(NIJIMI, **CURVE_NEUTRAL, **EXTRA_NEUTRAL, CameraProfile='Adobe Standard')
+
+# Astia Portrait（2026-12-14）。参考写真：黒はしっかり沈む・窓の光は白く飛ぶ・全体は少し暖色・肌は彩度低めのピーチ。
+# ユーザーの希望「もう少し肌が白くてもいい、綺麗に見えるポートレート用」、続けて「赤み・黄色みを抑えめで肌をもう少し白く」→ オレンジ（肌）の輝度を上げて彩度を下げる、質感を少し落とす。
+ASTIA = dict(NEUTRAL, **CURVE_NEUTRAL, **EXTRA_NEUTRAL)
+ASTIA.update({
+    'Contrast2012': '+5', 'Highlights2012': '-12', 'Shadows2012': '0', 'Whites2012': '+6', 'Blacks2012': '-8',
+    'Texture': '-12', 'Clarity2012': '-6', 'Saturation': '-4',
+    'HueAdjustmentOrange': '0',
+    'SaturationAdjustmentRed': '-12', 'SaturationAdjustmentOrange': '-24', 'SaturationAdjustmentYellow': '-18',
+    'LuminanceAdjustmentRed': '+12', 'LuminanceAdjustmentOrange': '+33', 'LuminanceAdjustmentYellow': '+10',
+    'SplitToningShadowHue': '35', 'SplitToningShadowSaturation': '5',
+    'ColorGradeMidtoneHue': '30', 'ColorGradeMidtoneSat': '0',
+    'SplitToningHighlightHue': '210', 'SplitToningHighlightSaturation': '3',
+    'ParametricLights': '+5', 'ParametricDarks': '-3', 'ParametricShadows': '-4',
+})
 
 ADOBE_COLOR = '''   <crs:Look>
     <rdf:Description
@@ -143,3 +166,5 @@ if __name__ == '__main__':
     open(f'{d}/MARUMIE Nijimi Pro Neg Preset.xmp', 'w', encoding='utf-8').write(
         preset('MARUMIE Nijimi（Pro Neg）', dict(half(NIJIMI), CameraProfile='Camera Pro Neg Std'), '', 'Nijimi by stilllife / MARUMIE',
                uid_name='MARUMIE Nijimi Pro Neg'))
+    open(f'{d}/MARUMIE Astia Portrait Preset.xmp', 'w', encoding='utf-8').write(
+        preset('MARUMIE Astia Portrait', dict(ASTIA, CameraProfile='Camera ASTIA/Soft'), '', 'MARUMIE'))

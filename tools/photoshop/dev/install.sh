@@ -16,3 +16,4 @@ cp "$SRC"/../../assets/luts/MARUMIE_Cinema_Profile.xmp "$HOME/Library/Applicatio
 cp "$SRC"/../../assets/luts/MARUMIE_Cinema_Preset.xmp "$HOME/Library/Application Support/Adobe/CameraRaw/Settings/MARUMIE Cinema Preset.xmp"
 cp "$SRC"/../../assets/luts/MARUMIE_Nijimi_Preset.xmp "$HOME/Library/Application Support/Adobe/CameraRaw/Settings/MARUMIE Nijimi Preset.xmp"
 cp "$SRC"/../../assets/luts/MARUMIE_Nijimi_Pro_Neg_Preset.xmp "$HOME/Library/Application Support/Adobe/CameraRaw/Settings/MARUMIE Nijimi Pro Neg Preset.xmp"
+cp "$SRC"/../../assets/luts/MARUMIE_Astia_Portrait_Preset.xmp "$HOME/Library/Application Support/Adobe/CameraRaw/Settings/MARUMIE Astia Portrait Preset.xmp"
