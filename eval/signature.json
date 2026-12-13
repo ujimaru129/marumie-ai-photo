@@ -78,7 +78,7 @@
     },
     "set_retro_tv": {
       "lut": null,
-      "grain": 0.15
+      "grain": 0.25
     },
     "set_cellophane": {
       "lut": null,
