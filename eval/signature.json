@@ -80,7 +80,7 @@
       "lut": null,
       "grain": 0.35
     },
-    "set_cellophane": {
+    "set_balloons": {
       "lut": null,
       "grain": 0.35
     },
@@ -88,7 +88,7 @@
       "lut": null,
       "grain": 0.35
     },
-    "set_pastel_pop": {
+    "set_cosmic_stage": {
       "lut": null,
       "grain": 0.35
     }
