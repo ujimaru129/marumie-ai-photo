@@ -5,13 +5,14 @@ import { Asset } from 'expo-asset';
 import type { Style } from '@/lib/api';
 import { storeResult } from '@/lib/files';
 
-import { applyLook, RETOUCH, retouch, boothLogo, cleanTitle, coverCompose, coverCrop, coverVariant, crop, FORMAT_JPEG, closeupCompose, mastheadCompose, modeTitle, plateCompose, softLight, y2kTitleLayer } from './core';
+import { applyLook, RETOUCH, retouch, boothLogo, cleanTitle, coverCompose, coverCrop, coverVariant, crop, FORMAT_JPEG, closeupCompose, mastheadCompose, modeTitle, plateCompose, soften, softLight, y2kTitleLayer } from './core';
 import { finishOf } from './settings';
 import { segment } from './segment';
 
 const ASSETS = {
   day: require('@/assets/luts/MARUMIE_Day.png'),
   night: require('@/assets/luts/MARUMIE_Night.png'),
+  matte: require('@/assets/luts/MARUMIE_Matte.png'),
   lockupInk: require('@/assets/brand/booth-lockup-ink.png'),
   lockupPaper: require('@/assets/brand/booth-lockup-paper.png'),
   wordmarkInk: require('@/assets/brand/wordmark-ink.png'),
@@ -79,13 +80,15 @@ function customTitle(options: Record<string, string>): string | null {
 export async function finishPhoto(uri: string, style: Style, options: Record<string, string>, name: string): Promise<string> {
   let img = await loadUri(uri);
   const f = finishOf(style, options);
-  const lut = f?.lut ? await asset(/Night/i.test(f.lut) ? ASSETS.night : ASSETS.day) : null;
+  const lut = f?.lut ? await asset(/Matte/i.test(f.lut) ? ASSETS.matte : /Night/i.test(f.lut) ? ASSETS.night : ASSETS.day) : null;
   // 肌の自動補正（なめらかに・赤みを抑える・影を少し明るく）。色の仕上げより前、AI が作ったままの写真にかける
   const rk = f?.retouch ?? 1;
   if (rk > 0) {
     const cm = await segment(img, 'contain').catch(() => null);
     img = retouch(Skia, img, cm, { smooth: RETOUCH.smooth * rk, redness: RETOUCH.redness * rk, shadow: RETOUCH.shadow * rk });
   }
+  // マット仕上げのときは、色をかける前に細部を少しやわらげる
+  if (f?.soften) img = soften(Skia, img, f.soften);
   // やわらかい光（ミスト・フィルターとフレア）は、粒子をのせる前にかける
   if (f?.soft) img = softLight(Skia, img, f.soft);
   img = applyLook(Skia, img, { lut, strength: f?.strength ?? 0, grain: f?.grain ?? 0 }, style.mirror);

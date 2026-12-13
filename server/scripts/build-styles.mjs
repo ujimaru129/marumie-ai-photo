@@ -29,6 +29,7 @@ function finish(promptName) {
     strength: v.strength ?? (base ? base.strength : 0),
     grain: v.grain ?? 0,
     soft: v.soft ?? 0,
+    ...(v.soften ? { soften: v.soften } : {}),
   };
 }
 

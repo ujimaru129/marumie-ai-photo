@@ -11,7 +11,7 @@ export const CONSENT_VERSION = '2026-11';
 
 export type Label = Record<Lang, string>;
 // retouch: 肌の自動補正の強さ（省略 = 1、0 = かけない）
-export type Finish = { lut: string | null; strength: number; grain: number; soft?: number; retouch?: number } | null;
+export type Finish = { lut: string | null; strength: number; grain: number; soft?: number; soften?: number; retouch?: number } | null;
 export type Style = {
   id: string;
   kind: 'effect' | 'template';

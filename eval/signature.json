@@ -4,6 +4,10 @@
     "lut": "MARUMIE_DayTeal_Smoky",
     "strength": 0.7
   },
+  "matte": {
+    "lut": "MARUMIE_Matte",
+    "strength": 1
+  },
   "night": {
     "lut": "MARUMIE_NightTeal_Smoky",
     "strength": 0.7
@@ -90,8 +94,9 @@
       "grain": 0.35
     },
     "set_cosmic_stage": {
-      "lut": null,
-      "grain": 0.35
+      "lut": "matte",
+      "grain": 0.35,
+      "soften": 1
     }
   }
 }

@@ -101,6 +101,23 @@ export function applyLook(Sk: S, img: SkImage, look: Look, mirror = false): SkIm
 }
 
 /**
+ * シャープさを少し取る（AI の写真のカリカリした細部をやわらげる。マット仕上げ用）。amount 0〜1
+ * Photoshop アクション「MARUMIE Matte」の Matte Soften と同じ：ガウスぼかし 半径 = 長辺 × 0.0008
+ */
+export const SOFTEN_RADIUS = 0.0008;
+export function soften(Sk: S, img: SkImage, amount: number): SkImage {
+  if (amount <= 0) return img;
+  const w = img.width();
+  const h = img.height();
+  const sigma = Math.max(w, h) * SOFTEN_RADIUS * amount;
+  const s = surface(Sk, w, h);
+  const p = Sk.Paint();
+  p.setImageFilter(Sk.ImageFilter.MakeBlur(sigma, sigma, TILE_CLAMP, null));
+  s.getCanvas().drawImage(img, 0, 0, p);
+  return snapshot(s);
+}
+
+/**
  * やわらかい光の仕上げ（ミスト・フィルター＋ぼけたフレア）。AI の写真のカリカリした描写をやわらげる。amount 0〜1
  * 1. ぼかした写真を薄く重ねて、輪郭の硬さを落とす
  * 2. 明るいところだけをぼかして重ね（スクリーン）、光をにじませる（ミスト・フィルターのハレーション）
