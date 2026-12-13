@@ -1,6 +1,6 @@
 # MARUMIE Photoshop アクション 引き継ぎ資料
 
-最終更新：2026-12-13（Photoshop 2027 へ移行、Nijimi Finish を Camera Raw のグローに切り替え）
+最終更新：2026-12-14（Hidamari Finish を追加。その前に Photoshop 2027 へ移行、Nijimi Finish を Camera Raw のグローに切り替え）
 
 使い方そのもの（ユーザー向け）は `README.md`。この資料は「次に作業する人（Claude）」向けで、
 どこに何があるか、どう作り直し・テストするか、ハマりどころ、ユーザーの好みとルールをまとめたもの。
@@ -72,8 +72,9 @@
 | 17 | Fabric Smooth (Strong) | MARUMIE Fabric Smooth Strong.jsx | 同上、名前「MARUMIE Fabric Smooth（強）」、tex 0.0006、big 0.012、Grain 80 |
 | 18 | Eye & Detail | MARUMIE Eye & Detail.jsx | スタンプ → 彩度を下げる → ハイパス（長辺×0.0008）→ オーバーレイ 70% ＋ カーブ 128→138 輝度 60%。グループは全隠しマスク |
 | 19 | Nijimi Finish | MARUMIE Nijimi Finish.jsx | 最後にかける全体の仕上げ。stilllife さんの Lightroom プリセット「Nijimi」（CineStill 800T 風、Nijimi.xmp）が元。スタンプ → スマートオブジェクト → Camera Raw フィルターに、プリセットの数値を XMP の形で `XMPp`（XMP Parameters）に渡す（Contrast2012 +25, Highlights2012 −15, Blacks2012 −5, Vibrance −5, カラーグレーディング 228/26・183/9・50/8・バランス −15・ブレンド 50, HSL, 粒子 22/30/45, Glow 80・Range 55・Warmth 0・Spread 30・Style 2）。結果は元の Nijimi.xmp をそのまま渡したときと画素まで同じ。Camera Raw が 18.6 未満（Info.plist の版で判定）のときだけ、項目ごとのキー（Cr12 など）で渡し、グローの代わりに「Nijimi Glow（光のにじみ）」グループ（彩度を下げる → レベル 215–250 → ぼかし 長辺×0.008 → レベル 0–110 → ぼかし 長辺×0.006、べた塗り (255,82,40) 乗算、スクリーン 70%）を足す。マスクなし（全体） |
-| 20 | SNS Export | MARUMIE SNS Export.jsx | 統合した複製を 8bit・sRGB に。X：長辺 2048、USM(40,0.5,0)。Instagram：4:5 で人物の頭上 6% を残して切り抜き → 1080×1350、USM(50,0.5,0)。JPEG 品質 11、`元ファイルのフォルダ/MARUMIE_SNS/`（未保存ならデスクトップ） |
-| 21 | Batch | MARUMIE Batch.jsx | フォルダ内の jpg/png/tif/psd/heic に Look（Soft Light/Day/Night など）を順にかけ、`MARUMIE_out/名前_MARUMIE.jpg` に保存。オプションで SNS Export も |
+| 20 | Hidamari Finish | MARUMIE Hidamari Finish.jsx | 最後にかける全体の仕上げ（昼の室内・夕方向け）。ユーザーの参考写真（窓の光の部屋の人物、リポジトリには入れない）の色を測って作った LUT `assets/luts/MARUMIE_Hidamari_{33,65}.cube`（式は `dev/make_hidamari_lut.py`：彩度を色相ごとに調整・緑を青緑へ 14° 回す → 明るさのカーブ 黒 0.115・白 0.895 → スプリットトーン 影 (−.024,+.006,+.022)・中間 (+.010,+.002,−.030)・ハイライト (−.018,+.004,+.010)・赤 −.006）。`install.sh` が 65 の .cube から `MARUMIE_Hidamari.icc` を作る。グループ「MARUMIE Hidamari（仕上げ）」に カラールックアップ 100% と「Hidamari Grain（粒子）」（50% グレー → ノイズ 6% ガウス 白黒 → ぼかし 長辺×0.00012 → オーバーレイ 55%）。マスクなし（全体） |
+| 21 | SNS Export | MARUMIE SNS Export.jsx | 統合した複製を 8bit・sRGB に。X：長辺 2048、USM(40,0.5,0)。Instagram：4:5 で人物の頭上 6% を残して切り抜き → 1080×1350、USM(50,0.5,0)。JPEG 品質 11、`元ファイルのフォルダ/MARUMIE_SNS/`（未保存ならデスクトップ） |
+| 22 | Batch | MARUMIE Batch.jsx | フォルダ内の jpg/png/tif/psd/heic に Look（Soft Light/Day/Night など）を順にかけ、`MARUMIE_out/名前_MARUMIE.jpg` に保存。オプションで SNS Export も |
 
 ※ 数値の「長辺×0.00xx」はピクセル半径 = 画像の長辺 × 係数。
 
@@ -117,6 +118,7 @@
 - アクション経由の `#include` 読み込み（Redness Fix を再生）
 
 - Nijimi Finish：合成の夜景（暗い背景・肌・白い光の点・緑と青）で、影が青く・緑がティール寄り・粒子あり、光のまわりだけ赤橙ににじみ、肌は光らない。Photoshop 2027（28.0.1）・Camera Raw 19.0.1 で、元の Nijimi.xmp を渡したときと画素の差 0。古い Camera Raw 用の分かれ道も（強制して）動作確認。`app.doAction('Nijimi Finish','MARUMIE')` で再生も確認
+- Hidamari Finish（2026-12-14、Photoshop 2027）：人物写真 2 枚の縮小複製（1400px）に `app.doAction('Hidamari Finish','MARUMIE')`。レイヤー構成どおり。粒子を隠した結果と、Python で .cube をかけた結果の差は平均 0.7 レベル（99% 点で 3）。ProPhoto RGB の書類では sRGB より色が強めに出る（LUT は書類の数値に直接かかるため）。ユーザー判断「このままでいい」
 - Nijimi Finish を実際の人物写真 2 枚の複製で（2026-12-13、原寸で 1.3 秒）。ユーザー判断「このままでいい」（グローは 80 のまま）
   - 白背景の昼の写真：背景全体が桃色寄りの暖色に（グローが広い明るい所に反応）、白い刺繍に赤橙のにじみ。肌の色はほぼ変わらず
   - 夜の街の写真：影・服が青緑寄りに沈む。ピントの外れた街灯・看板はふちが柔らかく、にじみはごく弱い
@@ -133,7 +135,7 @@
 - Batch の ScriptUI ダイアログの操作そのもの
 - Photoshop 2027 で、ゆがみの画面が実際に開くか（Contour / Leg Slim / Arm Slim をアクションから）
 - Leg/Arm Slim のゆがみ内で、選択外が本当に動かないか（ユーザーは「いい感じでした」とは言っている）
-- （確認済み）`dev/build_atn.py` で .atn を作り直し、21 個すべて読み込めることを 2026-12-13 に Photoshop 2027（28.0.1）で確認
+- （確認済み）`dev/build_atn.py` で .atn を作り直し、21 個すべて読み込めることを 2026-12-13（2026-12-14 に Hidamari Finish を足して 22 個） に Photoshop 2027（28.0.1）で確認
 
 ## 7. Photoshop スクリプトのハマりどころ
 

@@ -6,4 +6,7 @@ SRC="$(cd "$(dirname "$0")/.." && pwd)"
 DST="$HOME/Documents/MARUMIE_Photoshop"
 mkdir -p "$DST"
 cp "$SRC"/*.jsx "$SRC"/MARUMIE_lib.jsxinc "$SRC"/README.md "$SRC"/HANDOFF.md "$DST"/
+# Hidamari の LUT を Photoshop 用の ICC にして置く（Day / Night の ICC はインストール先に置いてあるものを使う）
+python3 "$SRC"/cube2icc.py "$SRC"/../../assets/luts/MARUMIE_Hidamari_65.cube "$DST"/MARUMIE_Hidamari.icc "MARUMIE Hidamari"
+cp "$SRC"/../../assets/luts/MARUMIE_Hidamari_33.cube "$DST"/   # Lightroom・Camera Raw のプロファイル用
 ls "$DST" | wc -l

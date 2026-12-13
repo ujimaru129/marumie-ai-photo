@@ -33,6 +33,7 @@
 | Fabric Smooth (Strong) | 服の大きめのシワ（引っぱりジワ・折れジワ）までならす |
 | Eye & Detail | 目・まつ毛・唇を少しくっきり・明るくする（仕上げの最後に） |
 | Nijimi Finish | いちばん最後にかけて、全体を CineStill 800T 風の色（影に青み・光のまわりに赤いにじみ・粒子）でそろえる |
+| Hidamari Finish | いちばん最後にかけて、昼の室内・夕方の窓の光に合うフィルム風の色（黒が少し浮く・影は青緑・中間は黄み・粒子）でそろえる |
 
 書き出し用：
 
@@ -52,9 +53,10 @@
 | ファイル | 中身 |
 |---|---|
 | `MARUMIE.atn` | アクションのセット。Photoshop に読み込み済み。消えたときは、アクションパネルのメニュー >「アクションを読み込み...」でこのファイルを選ぶ |
-| `MARUMIE Soft Light.jsx` ほか `.jsx` 20本と `MARUMIE_lib.jsxinc` | アクションが呼び出すスクリプト。**このフォルダの場所から動かさないこと**（アクションがこの場所を見ている） |
+| `MARUMIE Soft Light.jsx` ほか `.jsx` 21本と `MARUMIE_lib.jsxinc` | アクションが呼び出すスクリプト。**このフォルダの場所から動かさないこと**（アクションがこの場所を見ている） |
 | `MARUMIE_Day.icc` / `MARUMIE_Night.icc` | 色調の LUT を、Photoshop のカラールックアップがスクリプトから読める形式（デバイスリンク）にしたもの。中身は .cube と同じ |
 | `MARUMIE_DayTeal_Smoky_65.cube` / `MARUMIE_NightTeal_Smoky_65.cube` | 色調の元の LUT。ほかのアプリ（Premiere、DaVinci、Lightroom のプロファイルなど）でも使える |
+| `MARUMIE_Hidamari.icc` / `MARUMIE_Hidamari_33.cube` | Hidamari Finish の LUT。.icc は Photoshop 用（install.sh が .cube から作る）、.cube は Lightroom・Camera Raw のプロファイル用 |
 
 ## スクリプトがすること
 
@@ -188,6 +190,25 @@ stilllife さんの Lightroom プリセット「Nijimi」（CineStill 800T 風�
 - Camera Raw が 18.6 より古い Mac では、グローの代わりに「Nijimi Glow（光のにじみ）」グループを足します（明るい所だけをぼかして赤橙に染め、スクリーン 70%）。
 
 強すぎるときは、グループ「MARUMIE Nijimi（仕上げ）」の不透明度を下げます。
+
+### Hidamari Finish
+
+窓の光が差す部屋の人物写真（ユーザーが見せた参考写真。リポジトリには入れていない）の色を数値で読み取って作った、最後にかける仕上げ。
+昼の室内・夕方の写真向け。写真全体にかかります。
+
+- MARUMIE Hidamari … カラールックアップ（LUT「MARUMIE Hidamari」）100%。
+  黒を少し浮かせ（29/255）、白は少し抑える（228/255）。影は青緑、中間は黄み、ハイライトは少し冷たい白。
+  彩度は少し下げ、黄・オレンジ・緑は控えめ、緑は青緑寄りに。青と赤（服・唇・小物）は残す。
+- Hidamari Grain（粒子） … 50% グレーにノイズ（6%・白黒）を足して、長辺×0.00012 だけぼかし、オーバーレイ 55%。いらなければ非表示に。
+
+強すぎるときは、グループ「MARUMIE Hidamari（仕上げ）」の不透明度を下げます。
+LUT は数値を直接変えるので、ProPhoto RGB や Adobe RGB の書類では sRGB の書類より色が少し強く出ます（Day / Night も同じ）。
+
+Lightroom で使うとき（.cube は Lightroom に直接は読み込めないので、Camera Raw でプロファイルにする）：
+1. Photoshop で写真を開き、フィルター > Camera Raw フィルター。
+2. 右の「プリセット」パネルで、「プリセットを作成」（＋）を **option キーを押しながら** クリック →「プロファイルを作成」。
+3. 「カラールックアップテーブル」にチェックを入れて `MARUMIE_Hidamari_33.cube` を選び、色空間は sRGB、名前を「MARUMIE Hidamari」にして OK。
+4. Lightroom を開き直すと、プロファイル一覧に出てきます（量のスライダーで強さを調整できる）。粒子は Lightroom の「粒子」で足す（量 15〜20 くらい）。
 
 ### SNS Export
 

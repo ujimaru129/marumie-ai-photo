@@ -34,6 +34,7 @@ ACTIONS = [
     ('Fabric Smooth (Strong)', 'MARUMIE Fabric Smooth Strong.jsx'),
     ('Eye & Detail', 'MARUMIE Eye & Detail.jsx'),
     ('Nijimi Finish', 'MARUMIE Nijimi Finish.jsx'),
+    ('Hidamari Finish', 'MARUMIE Hidamari Finish.jsx'),
     ('SNS Export', 'MARUMIE SNS Export.jsx'),
     ('Batch', 'MARUMIE Batch.jsx'),
 ]
