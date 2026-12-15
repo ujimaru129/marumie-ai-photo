@@ -3,13 +3,15 @@
 #   1) 65³ のすべての色を 3×3 のかたまりで並べた 16bit の画像を作る（並びはアプリの帯と同じ：行 = G、列 = B×65 + R）
 #   2) Photoshop で開いて sRGB を割り当て、Camera Raw フィルターの XMPp にプリセットを渡す（粒子は 0 にする：LUT では表せない）
 #   3) かたまりの真ん中の色を読んで、.cube（33・65）とアプリ用の帯 PNG（33³ を 1089×33）に書き出す
-# 位置で変わる処理（テクスチャ・明瞭度・シャープ・周辺光量など）が入っていると LUT にできないので、かたまりの中がそろっているか確かめる。
+# 位置で変わる処理（粒子・テクスチャ・明瞭度など）は 0 にしてから焼く。ほかに位置で変わる処理が残っていないか、かたまりの中がそろっているかで確かめる。
+# 富士などのカメラプロファイルは Raw にしか効かないので、LUT には入らない（書き出し済みの画像にかけたときの色になる）。
 # 使い方: python3 bake_preset_lut.py <プリセット.xmp> <名前（例 MARUMIE_Cinema）> <.cube の出力フォルダ> <PNG の出力フォルダ> [作業フォルダ]
 import os, re, subprocess, sys, tempfile
 import numpy as np
 from PIL import Image
 
 N, K = 65, 3
+LOCAL_KEYS = ('GrainAmount', 'Texture', 'Clarity2012', 'Dehaze', 'PostCropVignetteAmount', 'GlowAmount')
 W, H = N * N * K, N * K
 
 def bake(preset, work):
@@ -19,7 +21,9 @@ def bake(preset, work):
     img = np.repeat(np.repeat(grid, K, 0), K, 1)
     open(f'{work}/in.raw', 'wb').write(np.round(img * 65535).astype('>u2').tobytes())
     s = open(preset, encoding='utf-8').read()
-    s = re.sub(r'crs:GrainAmount="[^"]*"', 'crs:GrainAmount="0"', s)
+    # 位置で変わる処理（粒子・テクスチャ・明瞭度・かすみ・周辺光量・グロー）は LUT にできないので 0 にする
+    for k in LOCAL_KEYS:
+        s = re.sub(rf'crs:{k}="[^"]*"', f'crs:{k}="0"', s)
     open(f'{work}/preset.xmp', 'w', encoding='utf-8').write(s)
     js = f'''app.displayDialogs=DialogModes.NO; var B='{work}/';
 var f=new File(B+'preset.xmp'); f.encoding='UTF-8'; f.open('r'); var xmp=f.read(); f.close();
@@ -35,7 +39,9 @@ var so=new RawSaveOptions(); so.alphaChannels=false; so.spotColors=false; d.save
     out = np.frombuffer(open(f'{work}/out.raw', 'rb').read(), '>u2').reshape(H, W, 3).astype(float)
     blk = out.reshape(N, K, N * N, K, 3)
     spread = (blk.max((1, 3)) - blk.min((1, 3))).max()
-    if spread > 1: raise SystemExit(f'かたまりの中の色がそろっていない（{spread}）：位置で変わる処理が入っている')
+    # ハイライト・シャドウ・白・黒（PV2012）は周りの明るさで少し効き方が変わるので、8bit で 4 レベルまでは許す
+    if spread > 1024: raise SystemExit(f'かたまりの中の色がそろっていない（{spread / 257:.1f} レベル）：位置で変わる処理が入っている')
+    if spread > 1: print(f'注意：かたまりの中で最大 {spread / 257:.1f} レベルの差（周りの明るさで効き方が変わる処理）')
     return (out[1::K, 1::K] / 65535.0).reshape(N, N, N, 3)      # [g][b][r]
 
 def write_cube(lut, path, title):

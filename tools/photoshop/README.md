@@ -255,7 +255,8 @@ Lightroom のプリセット（.xmp）は Adobe でしか読めないので、�
 
 - `assets/luts/MARUMIE_Cinema_33.cube` / `_65.cube` … MARUMIE Cinema（Hidamari の色 50% ＋ トーンカーブ）をまとめたもの。入力・出力とも sRGB、強さ 100% でかける
 - `app/assets/luts/MARUMIE_Cinema.png` … アプリ用の帯（33³ を 1089×33、行 = G・列 = B×33 + R）。`eval/signature.json` の `"cinema"` で使える
-- 粒子は LUT にできないので入っていない（アプリでは `grain` で足す）
+- `assets/luts/MARUMIE_Astia_Portrait_33.cube` / `_65.cube` と `app/assets/luts/MARUMIE_Astia_Portrait.png` … MARUMIE Astia Portrait（肌を明るく・白く）。`eval/signature.json` の `"astia"` で使える。富士の「ASTIA/Soft」プロファイルは Raw にしか効かないので入っていない。テクスチャ −12・明瞭度 −6 も LUT にできないので入っていない
+- 粒子・テクスチャ・明瞭度など、位置で変わる処理は LUT にできないので入っていない（アプリでは `grain` や `soften` で足す）
 - 書き出し済みの sRGB 画像用。Raw に Lightroom でかけたときとは土台の色の作り方が違うので、完全には一致しない
 - 作り直し：`python3 tools/photoshop/dev/bake_preset_lut.py assets/luts/MARUMIE_Cinema_Preset.xmp MARUMIE_Cinema assets/luts app/assets/luts`（Photoshop が必要）
 
