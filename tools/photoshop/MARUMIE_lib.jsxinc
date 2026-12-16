@@ -217,3 +217,33 @@ M.smoothCut = function (doc, o) {
     app.preferences.rulerUnits = units;
   }
 };
+
+// MARUMIE Palette：4 色パレットの LUT（同じフォルダの MARUMIE_Palette_<名前>.icc）を、
+// グループ「MARUMIE Palette – <名前>」の中のカラールックアップ（100%）としていちばん上にかける。強さはグループの不透明度で調整する
+M.palette = function (name) {
+  var doc = M.doc(); if (!doc) return;
+  var icc = new File(File($.fileName).parent.fsName + '/MARUMIE_Palette_' + name.replace(/ /g, '_') + '.icc');
+  if (!icc.exists) { alert(icc.name + ' が見つかりません。スクリプトと同じフォルダに置いてください'); return; }
+  try {
+    icc.encoding = 'BINARY'; icc.open('r'); var data = icc.read(); icc.close();
+    var g = M.topGroup(doc, 'MARUMIE Palette \u2013 ' + name);
+    doc.activeLayer = g;
+    var desc = new ActionDescriptor(), ref = new ActionReference();
+    ref.putClass(M.s('adjustmentLayer'));
+    desc.putReference(M.c('null'), ref);
+    var lay = new ActionDescriptor(), cl = new ActionDescriptor();
+    cl.putEnumerated(M.s('lookupType'), M.s('colorLookupType'), M.s('deviceLinkProfile'));
+    cl.putString(M.c('Nm  '), 'MARUMIE Palette ' + name);
+    cl.putBoolean(M.c('Dthr'), true);
+    cl.putData(M.s('profile'), data);
+    lay.putObject(M.c('Type'), M.s('colorLookup'), cl);
+    desc.putObject(M.c('Usng'), M.s('adjustmentLayer'), lay);
+    executeAction(M.c('Mk  '), desc, DialogModes.NO);
+    var look = doc.activeLayer;
+    look.name = name;
+    if (look.parent != g) look.move(g, ElementPlacement.INSIDE);
+    doc.activeLayer = g;
+  } catch (e) {
+    alert('MARUMIE Palette ' + name + ' でエラー: ' + e + '（' + e.line + '行目）');
+  }
+};
