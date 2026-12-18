@@ -73,6 +73,101 @@ ASTIA.update({
     'ParametricLights': '+5', 'ParametricDarks': '-3', 'ParametricShadows': '-4',
 })
 
+# ---- 写真集用（2026-12-18、グループ「MARUMIE Photobook」）----
+# ユーザーの希望「写真集の絵変わり用と、綺麗に見せるプリセット」。選んだのは
+#   雑誌のようなモデルポートレート・モノクロ・暗くしっとり（ムーディー）・色あせたフィルム（マット）・肌重視の透明感。見せ方は画面と印刷の両方。
+# 写真集の写真はレタッチ済みの TIF（Photoshop で編集）なので、富士フイルムのプロファイルは効かない。プロファイルは書かず、
+# 露出と WB も書かない（写真ごとに決めたものを残す）。それ以外の色と階調の項目はすべて書く。
+# 写真集用で新しく使う項目（全 HSL・モノクロ・白黒ミックス・周辺光量・かすみ・カラーグレーディングの輝度と全体・トーンカーブの点）は、
+# ほかの MARUMIE プリセットにも初期値で書く（モノクロやマットから Cinema などに切り替えたとき、元に戻るように）。
+COLORS = ('Red', 'Orange', 'Yellow', 'Green', 'Aqua', 'Blue', 'Purple', 'Magenta')
+FULL_NEUTRAL = {f'{a}Adjustment{c}': '0' for a in ('Hue', 'Saturation', 'Luminance') for c in COLORS}
+FULL_NEUTRAL.update({f'GrayMixer{c}': '0' for c in COLORS})
+FULL_NEUTRAL.update({
+    'Dehaze': '0', 'ConvertToGrayscale': 'False',
+    'ColorGradeShadowLum': '0', 'ColorGradeMidtoneLum': '0', 'ColorGradeHighlightLum': '0',
+    'ColorGradeGlobalHue': '0', 'ColorGradeGlobalSat': '0', 'ColorGradeGlobalLum': '0',
+    'PostCropVignetteAmount': '0', 'PostCropVignetteMidpoint': '50', 'PostCropVignetteFeather': '50',
+    'PostCropVignetteRoundness': '0', 'PostCropVignetteStyle': '1', 'PostCropVignetteHighlightContrast': '0',
+    'ToneCurveName2012': 'Linear',
+})
+LINEAR = [(0, 0), (255, 255)]
+HIDAMARI = dict(FULL_NEUTRAL, **HIDAMARI)
+NIJIMI = dict(FULL_NEUTRAL, **NIJIMI)
+ASTIA = dict(FULL_NEUTRAL, **ASTIA)
+PB_BASE = dict(FULL_NEUTRAL, **NEUTRAL, **CURVE_NEUTRAL, **EXTRA_NEUTRAL)
+PB_BASE['GrainAmount'] = '0'   # 粒子は MARUMIE Grain をあとから押す
+
+def pb(**kw):
+    d = dict(PB_BASE)
+    for k, v in kw.items():
+        d[k] = (('+%d' % v) if v > 0 else str(v)) if isinstance(v, int) else v
+    return d
+
+# (名前, 数値, トーンカーブの点)。数値は PV2012 のスライダー。
+PHOTOBOOK = [
+    # 1 透明感：肌を明るく澄んだ色に。くすみ（彩度の低い黄み）と赤みを抑え、ハイライトに少しだけ青み。写真集全体の土台に
+    ('MARUMIE Photobook 1 Clear', pb(
+        Contrast2012=-4, Highlights2012=-14, Shadows2012=10, Whites2012=8, Blacks2012=-4,
+        Texture=-8, Clarity2012=-4, Dehaze=2, Vibrance=6, Saturation=-4,
+        SaturationAdjustmentRed=-8, SaturationAdjustmentOrange=-12, SaturationAdjustmentYellow=-10,
+        LuminanceAdjustmentRed=8, LuminanceAdjustmentOrange=18, LuminanceAdjustmentYellow=6,
+        HueAdjustmentOrange=-2,
+        SplitToningShadowHue='220', SplitToningShadowSaturation='4',
+        SplitToningHighlightHue='205', SplitToningHighlightSaturation='4',
+        ParametricLights=8, ParametricDarks=3), LINEAR),
+    # 2 雑誌のモデルポートレート：階調は締めて、色は少し抑える（服や背景が強く出すぎない）。肌は明るく、影は少し冷たく・光は少し暖かく
+    ('MARUMIE Photobook 2 Editorial', pb(
+        Contrast2012=20, Highlights2012=-24, Shadows2012=8, Whites2012=14, Blacks2012=-16,
+        Texture=6, Clarity2012=6, Vibrance=4, Saturation=-10,
+        SaturationAdjustmentRed=-18, LuminanceAdjustmentMagenta=-6, SaturationAdjustmentOrange=-6, SaturationAdjustmentBlue=-10, SaturationAdjustmentMagenta=-10,
+        LuminanceAdjustmentOrange=8, LuminanceAdjustmentRed=4,
+        SplitToningShadowHue='205', SplitToningShadowSaturation='8',
+        SplitToningHighlightHue='40', SplitToningHighlightSaturation='6', SplitToningBalance=10,
+        ParametricDarks=-6, ParametricLights=4,
+        PostCropVignetteAmount=-8), LINEAR),
+    # 3 暗くしっとり：光を抑えて黒を沈め、影に青緑・光に少し暖色。色は控えめ。肌の明るさは残す
+    ('MARUMIE Photobook 3 Moody', pb(
+        Contrast2012=8, Highlights2012=-45, Shadows2012=-14, Whites2012=-22, Blacks2012=-22,
+        Texture=-4, Clarity2012=-8, Vibrance=-12, Saturation=-16,
+        HueAdjustmentRed=4, SaturationAdjustmentRed=-28, LuminanceAdjustmentRed=-14,
+        HueAdjustmentGreen=10, SaturationAdjustmentGreen=-30, SaturationAdjustmentMagenta=-20,
+        SaturationAdjustmentBlue=-20, LuminanceAdjustmentBlue=-10,
+        SaturationAdjustmentOrange=-10, LuminanceAdjustmentOrange=8,
+        SplitToningShadowHue='205', SplitToningShadowSaturation='24',
+        ColorGradeMidtoneHue='30', ColorGradeMidtoneSat='4',
+        SplitToningHighlightHue='45', SplitToningHighlightSaturation='8',
+        SplitToningBalance=-25, ColorGradeBlending='60',
+        ParametricHighlights=-15, ParametricLights=-14, ParametricDarks=-10,
+        PostCropVignetteAmount=-22), LINEAR),
+    # 4 色あせたフィルム：黒を浮かせて白を少し落とす（トーンカーブ）、色を抑えて黄みと青緑に寄せる
+    ('MARUMIE Photobook 4 Matte Film', dict(pb(
+        Contrast2012=-10, Highlights2012=-10, Shadows2012=10, Whites2012=-10, Blacks2012=6,
+        Clarity2012=-4, Vibrance=-14, Saturation=-12,
+        SaturationAdjustmentRed=-12, SaturationAdjustmentOrange=-6, HueAdjustmentYellow=-6, SaturationAdjustmentYellow=-15,
+        HueAdjustmentGreen=15, SaturationAdjustmentGreen=-25, LuminanceAdjustmentGreen=5,
+        HueAdjustmentBlue=-8, SaturationAdjustmentBlue=-20, SaturationAdjustmentMagenta=-15,
+        SplitToningShadowHue='190', SplitToningShadowSaturation='10',
+        SplitToningHighlightHue='50', SplitToningHighlightSaturation='10', SplitToningBalance=10),
+        ToneCurveName2012='Custom'),
+        [(0, 34), (64, 76), (128, 131), (192, 188), (255, 234)]),
+    # 5 モノクロ（やわらか）：肌を明るく、背景の赤は少し落とす。階調はなだらか
+    ('MARUMIE Photobook 5 Mono Soft', pb(
+        ConvertToGrayscale='True',
+        GrayMixerRed=0, GrayMixerOrange=18, GrayMixerYellow=6, GrayMixerGreen=-10, GrayMixerAqua=-10,
+        GrayMixerBlue=-15, GrayMixerPurple=0, GrayMixerMagenta=-6,
+        Contrast2012=-6, Highlights2012=-16, Shadows2012=14, Whites2012=6, Blacks2012=-6,
+        Texture=-4, Clarity2012=-4, ParametricLights=4), LINEAR),
+    # 6 モノクロ（強い）：黒を締め、白を立てる。背景の赤は暗くして人物を浮かせる
+    ('MARUMIE Photobook 6 Mono Contrast', pb(
+        ConvertToGrayscale='True',
+        GrayMixerRed=-12, GrayMixerOrange=12, GrayMixerYellow=4, GrayMixerGreen=-15, GrayMixerAqua=-15,
+        GrayMixerBlue=-25, GrayMixerPurple=-10, GrayMixerMagenta=-15,
+        Contrast2012=30, Highlights2012=-20, Shadows2012=-8, Whites2012=18, Blacks2012=-24,
+        Texture=8, Clarity2012=12, Dehaze=4, ParametricDarks=-10, ParametricLights=8,
+        PostCropVignetteAmount=-10), LINEAR),
+]
+
 ADOBE_COLOR = '''   <crs:Look>
     <rdf:Description
      crs:Name="Adobe Color"
@@ -121,7 +216,16 @@ def hidamari_look(amount):
    </crs:Look>
 '''
 
-def preset(name, values, look, copyright, uid_name=None, group='MARUMIE'):
+def curves_xml(curve):
+    """トーンカーブ（点）。curve が None なら書かない。RGB 別のカーブはいつも直線"""
+    if curve is None:
+        return ''
+    seq = lambda tag, pts: (f'   <crs:{tag}>\n    <rdf:Seq>\n' + ''.join(f'     <rdf:li>{x}, {y}</rdf:li>\n' for x, y in pts)
+                            + '    </rdf:Seq>\n   </crs:{tag}>\n')
+    return (seq('ToneCurvePV2012', curve) + seq('ToneCurvePV2012Red', LINEAR)
+            + seq('ToneCurvePV2012Green', LINEAR) + seq('ToneCurvePV2012Blue', LINEAR))
+
+def preset(name, values, look, copyright, uid_name=None, group='MARUMIE', curve=None):
     uid = uuid.uuid5(uuid.NAMESPACE_URL, 'marumie/preset/' + (uid_name or name)).hex.upper()
     alt = lambda tag, v: f'   <crs:{tag}>\n    <rdf:Alt>\n     <rdf:li xml:lang="x-default">{v}</rdf:li>\n    </rdf:Alt>\n   </crs:{tag}>\n'
     attrs = ''.join(f'   crs:{k}="{v}"\n' for k, v in values.items())
@@ -151,7 +255,7 @@ def preset(name, values, look, copyright, uid_name=None, group='MARUMIE'):
             + attrs +
             '   crs:HasSettings="True">\n'
             + alt('Name', name) + alt('ShortName', '') + alt('SortName', '') + alt('Group', group) + alt('Description', '')
-            + look +
+            + look + curves_xml(curve) +
             '  </rdf:Description>\n'
             ' </rdf:RDF>\n'
             '</x:xmpmeta>\n')
@@ -171,14 +275,17 @@ if __name__ == '__main__':
     d = sys.argv[1] if len(sys.argv) > 1 else '.'
     # ID は最初の名前（MARUMIE Hidamari）のまま
     open(f'{d}/MARUMIE Cinema Preset.xmp', 'w', encoding='utf-8').write(
-        preset('MARUMIE Cinema', HIDAMARI, hidamari_look('0.5'), 'MARUMIE', uid_name='MARUMIE Hidamari'))
+        preset('MARUMIE Cinema', HIDAMARI, hidamari_look('0.5'), 'MARUMIE', uid_name='MARUMIE Hidamari', curve=LINEAR))
     open(f'{d}/MARUMIE Nijimi Preset.xmp', 'w', encoding='utf-8').write(
-        preset('MARUMIE Nijimi', NIJIMI, ADOBE_COLOR, 'Nijimi by stilllife / MARUMIE'))
+        preset('MARUMIE Nijimi', NIJIMI, ADOBE_COLOR, 'Nijimi by stilllife / MARUMIE', curve=LINEAR))
     open(f'{d}/MARUMIE Nijimi Pro Neg Preset.xmp', 'w', encoding='utf-8').write(
         preset('MARUMIE Nijimi（Pro Neg）', dict(half(NIJIMI), CameraProfile='Camera Pro Neg Std'), '', 'Nijimi by stilllife / MARUMIE',
-               uid_name='MARUMIE Nijimi Pro Neg'))
+               uid_name='MARUMIE Nijimi Pro Neg', curve=LINEAR))
     open(f'{d}/MARUMIE Astia Portrait Preset.xmp', 'w', encoding='utf-8').write(
-        preset('MARUMIE Astia Portrait', dict(ASTIA, CameraProfile='Camera ASTIA/Soft'), '', 'MARUMIE'))
+        preset('MARUMIE Astia Portrait', dict(ASTIA, CameraProfile='Camera ASTIA/Soft'), '', 'MARUMIE', curve=LINEAR))
     for name, a, s, f in GRAIN:
         open(f'{d}/{name} Preset.xmp', 'w', encoding='utf-8').write(
             preset(name, {'GrainAmount': a, 'GrainSize': s, 'GrainFrequency': f}, '', 'MARUMIE', group='MARUMIE Grain'))
+    for name, values, curve in PHOTOBOOK:
+        open(f'{d}/{name} Preset.xmp', 'w', encoding='utf-8').write(
+            preset(name, values, '', 'MARUMIE', group='MARUMIE Photobook', curve=curve))

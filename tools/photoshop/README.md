@@ -237,7 +237,7 @@ Lightroom Classic の現像プリセット（グループ「MARUMIE」、install
   コントラスト +5・ハイライト −12・白 +6・黒 −8、テクスチャ −12・明瞭度 −6・彩度 −4、
   HSL：オレンジ（肌）輝度 +33・彩度 −24／レッド 輝度 +12・彩度 −12／イエロー 輝度 +10・彩度 −18（赤み・黄みを抑えて肌を白く。茶色い髪も少し明るく淡くなる）、
   カラーグレーディング：シャドウ 35°/5（暖色）・ハイライト 210°/3、トーンカーブ（範囲）ライト +5・ダーク −3・シャドウ −4。粒子なし
-- どのプリセットも同じ項目を書いているので、切り替えても前のプリセットの設定は残りません（Cinema は Nijimi の項目を 0 に、Nijimi はトーンカーブの範囲を初期値に戻す）。
+- どのプリセットも同じ項目を書いているので、切り替えても前のプリセットの設定は残りません（Cinema は Nijimi の項目を 0 に、Nijimi はトーンカーブの範囲を初期値に戻す。写真集用で使うモノクロ・HSL・周辺光量・トーンカーブ（点）も、ほかのプリセットで初期値に戻す）。
 - 切り替え：現像モジュール左の「プリセット」でクリック（マウスを乗せるとナビゲーターで下見）。テザー撮影ではテザーバーの「現像設定」で選ぶと、次からの写真に自動でかかる。
 
 仕上げの粒子のプリセット（グループ「**MARUMIE Grain**」）：粒子の 3 項目（量・サイズ・粗さ）だけが入っていて、ほかの設定は変えません。
@@ -253,6 +253,22 @@ Cinema・Nijimi・Astia などを押した**あとに**押します（先に押�
 
 - 粒の大きさは写真の大きさに合わせて変わる（縮小した写真でも原寸でも、写真全体に対する見え方は同じ）。
 - 強さを途中にしたいときは、押したあとに「効果」パネルの粒子の量を動かす。
+
+写真集用のプリセット（グループ「**MARUMIE Photobook**」）：レタッチ済みの TIF にそのまま使えるように、プロファイルは使わない（富士フイルムのプロファイルは TIF には効かないため）。
+露出とホワイトバランスは書いていないので、写真ごとに合わせた明るさと色温度は残ります。それ以外の色と階調は、押すたびに置きかわります。
+
+| プリセット | 見た目 | 使いどころ |
+|---|---|---|
+| MARUMIE Photobook 1 Clear | 肌を明るく澄んだ色に。くすみと赤みを抑え、ハイライトに少し青み | 写真集全体の土台（綺麗に見せる） |
+| MARUMIE Photobook 2 Editorial | 階調を締めて色は少し抑える。影は少し冷たく、光は少し暖かく、周辺を少し落とす | 雑誌のようなモデルポートレート |
+| MARUMIE Photobook 3 Moody | 光と黒を沈め、赤を抑えて影に青緑。周辺を落とす | 暗くしっとりしたページ（夜・窓辺・寝室） |
+| MARUMIE Photobook 4 Matte Film | 黒を浮かせて白を少し落とす（トーンカーブ）。色を抑えて、影は青緑・光は黄み | 色あせたフィルムのページ |
+| MARUMIE Photobook 5 Mono Soft | モノクロ。肌を明るく、背景の赤は少し落とす。なだらかな階調 | やわらかいモノクロのページ |
+| MARUMIE Photobook 6 Mono Contrast | モノクロ。黒を締めて白を立てる。背景の赤を暗くして人物を浮かせる | 強いモノクロのページ |
+
+- 粒子は入れていない（0）。フィルムらしくしたいときは、あとから「MARUMIE Grain」を押す（Matte Film には Film 400 くらいが合う）。
+- 4 Matte Film はトーンカーブ（点）を使う。そのため MARUMIE のプリセット（Cinema・Nijimi・Astia・Photobook）は、どれもトーンカーブ（点）を直線に戻す。写真ごとに点のカーブを作っているときは、プリセットのあとで作り直す。
+- 印刷するとき：紙では暗い所がつぶれて、色は画面より地味に見える。Moody と Mono Contrast は、印刷用に書き出す前に「シャドウ」を +5〜10 くらい上げるとよい。Lightroom の「ソフト校正」で、印刷所の ICC プロファイルを選んで確かめる。
 
 
 ### Palette（10 種）
@@ -309,7 +325,7 @@ Lightroom の「MARUMIE Grain」と同じ Camera Raw の粒子を、写真とは
 ## 作り直すとき（開発用）
 
 - `dev/make_hidamari_profile.py`：Hidamari の LUT を Lightroom / Camera Raw のプロファイル（`crs:RGBTable` 入りの .xmp）にする。
-- `dev/make_lr_presets.py`：Lightroom の現像プリセット MARUMIE Cinema（= Hidamari）/ MARUMIE Nijimi / MARUMIE Nijimi（Pro Neg）/ MARUMIE Astia Portrait と、粒子のプリセット MARUMIE Grain（5 種）を作る。
+- `dev/make_lr_presets.py`：Lightroom の現像プリセット MARUMIE Cinema（= Hidamari）/ MARUMIE Nijimi / MARUMIE Nijimi（Pro Neg）/ MARUMIE Astia Portrait と、粒子のプリセット MARUMIE Grain（5 種）、写真集用の MARUMIE Photobook（6 種）を作る。
 - `cube2icc.py`：.cube を `.icc` に変換する（`python3 cube2icc.py 元.cube 出力.icc "名前"`）。
   Photoshop は、スクリプトから .cube のデータを渡しても色を変えないため、デバイスリンクの ICC にして渡している。
 - `MARUMIE_lib.jsxinc` は、レタッチ用スクリプトの共通部品（`#include` で読み込む）。`.jsx` と同じフォルダに置く。

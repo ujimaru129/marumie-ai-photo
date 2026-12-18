@@ -21,6 +21,53 @@
    crs:ContactInfo=""
    crs:Version="19.0"
    crs:ProcessVersion="15.4"
+   crs:HueAdjustmentRed="0"
+   crs:HueAdjustmentOrange="0"
+   crs:HueAdjustmentYellow="0"
+   crs:HueAdjustmentGreen="0"
+   crs:HueAdjustmentAqua="0"
+   crs:HueAdjustmentBlue="0"
+   crs:HueAdjustmentPurple="0"
+   crs:HueAdjustmentMagenta="0"
+   crs:SaturationAdjustmentRed="0"
+   crs:SaturationAdjustmentOrange="0"
+   crs:SaturationAdjustmentYellow="0"
+   crs:SaturationAdjustmentGreen="0"
+   crs:SaturationAdjustmentAqua="0"
+   crs:SaturationAdjustmentBlue="0"
+   crs:SaturationAdjustmentPurple="0"
+   crs:SaturationAdjustmentMagenta="0"
+   crs:LuminanceAdjustmentRed="0"
+   crs:LuminanceAdjustmentOrange="0"
+   crs:LuminanceAdjustmentYellow="0"
+   crs:LuminanceAdjustmentGreen="0"
+   crs:LuminanceAdjustmentAqua="0"
+   crs:LuminanceAdjustmentBlue="0"
+   crs:LuminanceAdjustmentPurple="0"
+   crs:LuminanceAdjustmentMagenta="0"
+   crs:GrayMixerRed="0"
+   crs:GrayMixerOrange="0"
+   crs:GrayMixerYellow="0"
+   crs:GrayMixerGreen="0"
+   crs:GrayMixerAqua="0"
+   crs:GrayMixerBlue="0"
+   crs:GrayMixerPurple="0"
+   crs:GrayMixerMagenta="0"
+   crs:Dehaze="0"
+   crs:ConvertToGrayscale="False"
+   crs:ColorGradeShadowLum="0"
+   crs:ColorGradeMidtoneLum="0"
+   crs:ColorGradeHighlightLum="0"
+   crs:ColorGradeGlobalHue="0"
+   crs:ColorGradeGlobalSat="0"
+   crs:ColorGradeGlobalLum="0"
+   crs:PostCropVignetteAmount="0"
+   crs:PostCropVignetteMidpoint="50"
+   crs:PostCropVignetteFeather="50"
+   crs:PostCropVignetteRoundness="0"
+   crs:PostCropVignetteStyle="1"
+   crs:PostCropVignetteHighlightContrast="0"
+   crs:ToneCurveName2012="Linear"
    crs:Contrast2012="0"
    crs:Highlights2012="0"
    crs:Blacks2012="0"
@@ -33,14 +80,6 @@
    crs:SplitToningHighlightSaturation="0"
    crs:SplitToningBalance="0"
    crs:ColorGradeBlending="50"
-   crs:HueAdjustmentBlue="0"
-   crs:HueAdjustmentAqua="0"
-   crs:HueAdjustmentGreen="0"
-   crs:SaturationAdjustmentGreen="0"
-   crs:SaturationAdjustmentYellow="0"
-   crs:SaturationAdjustmentRed="0"
-   crs:LuminanceAdjustmentRed="0"
-   crs:LuminanceAdjustmentBlue="0"
    crs:GrainAmount="15"
    crs:GrainSize="25"
    crs:GrainFrequency="50"
@@ -63,12 +102,6 @@
    crs:Texture="0"
    crs:Clarity2012="0"
    crs:Saturation="0"
-   crs:HueAdjustmentRed="0"
-   crs:HueAdjustmentOrange="0"
-   crs:HueAdjustmentYellow="0"
-   crs:SaturationAdjustmentOrange="0"
-   crs:LuminanceAdjustmentOrange="0"
-   crs:LuminanceAdjustmentYellow="0"
    crs:CameraProfile="Adobe Standard"
    crs:HasSettings="True">
    <crs:Name>
@@ -120,6 +153,30 @@
     </crs:Parameters>
     </rdf:Description>
    </crs:Look>
+   <crs:ToneCurvePV2012>
+    <rdf:Seq>
+     <rdf:li>0, 0</rdf:li>
+     <rdf:li>255, 255</rdf:li>
+    </rdf:Seq>
+   </crs:{tag}>
+   <crs:ToneCurvePV2012Red>
+    <rdf:Seq>
+     <rdf:li>0, 0</rdf:li>
+     <rdf:li>255, 255</rdf:li>
+    </rdf:Seq>
+   </crs:{tag}>
+   <crs:ToneCurvePV2012Green>
+    <rdf:Seq>
+     <rdf:li>0, 0</rdf:li>
+     <rdf:li>255, 255</rdf:li>
+    </rdf:Seq>
+   </crs:{tag}>
+   <crs:ToneCurvePV2012Blue>
+    <rdf:Seq>
+     <rdf:li>0, 0</rdf:li>
+     <rdf:li>255, 255</rdf:li>
+    </rdf:Seq>
+   </crs:{tag}>
   </rdf:Description>
  </rdf:RDF>
 </x:xmpmeta>

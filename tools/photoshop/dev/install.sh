@@ -28,3 +28,8 @@ for f in "$SRC"/../../assets/luts/MARUMIE_Grain_*_Preset.xmp; do
   b="$(basename "$f" _Preset.xmp)"
   cp "$f" "$HOME/Library/Application Support/Adobe/CameraRaw/Settings/${b//_/ } Preset.xmp"
 done
+# 写真集用（グループ「MARUMIE Photobook」：Clear / Editorial / Moody / Matte Film / Mono Soft / Mono Contrast）
+for f in "$SRC"/../../assets/luts/MARUMIE_Photobook_*_Preset.xmp; do
+  b="$(basename "$f" _Preset.xmp)"
+  cp "$f" "$HOME/Library/Application Support/Adobe/CameraRaw/Settings/${b//_/ } Preset.xmp"
+done
