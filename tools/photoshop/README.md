@@ -36,6 +36,10 @@
 | Eye & Detail | 目・まつ毛・唇を少しくっきり・明るくする（仕上げの最後に） |
 | Nijimi Finish | いちばん最後にかけて、全体を CineStill 800T 風の色（影に青み・光のまわりに赤いにじみ・粒子）でそろえる |
 | Hidamari Finish | いちばん最後にかけて、昼の室内・夕方の窓の光に合うフィルム風の色（黒が少し浮く・影は青緑・中間は黄み・粒子）でそろえる |
+| Grain: Fine | 仕上げの粒子（細かく控えめ・肌のアップ向き）。いちばん上に粒子のレイヤーを足す。Lightroom の「MARUMIE Grain 1 Fine」と同じ粒 |
+| Grain: Film 400 | 仕上げの粒子（ふつうのフィルムの粒）。Lightroom の「MARUMIE Grain 2 Film 400」と同じ |
+| Grain: Film 800 | 仕上げの粒子（はっきり見える粒・夜や室内に）。Lightroom の「MARUMIE Grain 3 Film 800」と同じ |
+| Grain: 16mm | 仕上げの粒子（粗くて強い粒）。Lightroom の「MARUMIE Grain 4 16mm」と同じ |
 | Palette: Tokyo Midnight | 雨の夜の街灯：暖かいオレンジと深い青緑。4 色パレット（#F4E6D2・#E59654・#1F6E6A・#0A1114）に色を寄せる |
 | Palette: California Haze | 夕方の海岸：オレンジの光と紫の影。4 色パレット（#FCE3C4・#E08266・#6A587B・#181722）に色を寄せる |
 | Palette: Hong Kong 1962 | 電球の廊下：赤と翡翠色の影。4 色パレット（#F7DFC2・#B23532・#265952・#120A0A）に色を寄せる |
@@ -65,7 +69,7 @@
 | ファイル | 中身 |
 |---|---|
 | `MARUMIE.atn` | アクションのセット。Photoshop に読み込み済み。消えたときは、アクションパネルのメニュー >「アクションを読み込み...」でこのファイルを選ぶ |
-| `MARUMIE Soft Light.jsx` ほか `.jsx` 33本と `MARUMIE_lib.jsxinc` | アクションが呼び出すスクリプト。**このフォルダの場所から動かさないこと**（アクションがこの場所を見ている） |
+| `MARUMIE Soft Light.jsx` ほか `.jsx` 37本と `MARUMIE_lib.jsxinc` | アクションが呼び出すスクリプト。**このフォルダの場所から動かさないこと**（アクションがこの場所を見ている） |
 | `MARUMIE_Day.icc` / `MARUMIE_Night.icc` | 色調の LUT を、Photoshop のカラールックアップがスクリプトから読める形式（デバイスリンク）にしたもの。中身は .cube と同じ |
 | `MARUMIE_DayTeal_Smoky_65.cube` / `MARUMIE_NightTeal_Smoky_65.cube` | 色調の元の LUT。ほかのアプリ（Premiere、DaVinci、Lightroom のプロファイルなど）でも使える |
 | `MARUMIE_Hidamari.icc` / `MARUMIE_Hidamari_33.cube` | Hidamari Finish の LUT。.icc は Photoshop 用（install.sh が .cube から作る）、.cube はほかのアプリ用。Lightroom 用のプロファイルは Camera Raw の設定フォルダに別に入れてある |
@@ -236,6 +240,20 @@ Lightroom Classic の現像プリセット（グループ「MARUMIE」、install
 - どのプリセットも同じ項目を書いているので、切り替えても前のプリセットの設定は残りません（Cinema は Nijimi の項目を 0 に、Nijimi はトーンカーブの範囲を初期値に戻す）。
 - 切り替え：現像モジュール左の「プリセット」でクリック（マウスを乗せるとナビゲーターで下見）。テザー撮影ではテザーバーの「現像設定」で選ぶと、次からの写真に自動でかかる。
 
+仕上げの粒子のプリセット（グループ「**MARUMIE Grain**」）：粒子の 3 項目（量・サイズ・粗さ）だけが入っていて、ほかの設定は変えません。
+Cinema・Nijimi・Astia などを押した**あとに**押します（先に押すと、あとのプリセットの粒子で置きかわる）。
+
+| プリセット | 量 / サイズ / 粗さ | 向いている写真 |
+|---|---|---|
+| MARUMIE Grain 0 Off | 0 / 25 / 50 | 粒子を取る |
+| MARUMIE Grain 1 Fine | 15 / 15 / 35 | 細かく控えめ。肌のアップ |
+| MARUMIE Grain 2 Film 400 | 25 / 25 / 50 | ふつうのフィルムの粒 |
+| MARUMIE Grain 3 Film 800 | 40 / 35 / 60 | はっきり見える粒。夜・室内 |
+| MARUMIE Grain 4 16mm | 60 / 55 / 70 | 粗くて強い粒 |
+
+- 粒の大きさは写真の大きさに合わせて変わる（縮小した写真でも原寸でも、写真全体に対する見え方は同じ）。
+- 強さを途中にしたいときは、押したあとに「効果」パネルの粒子の量を動かす。
+
 
 ### Palette（10 種）
 
@@ -255,6 +273,15 @@ Lightroom Classic の現像プリセット（グループ「MARUMIE」、install
 | 背景（人物を消した） | 見えている絵の人物の所を、長辺の 0.6% 広げて「コンテンツに応じた塗りつぶし」で消す |
 
 「ゆがみ」は、人物の少し外側（長辺の 1.5%）までを選んだ状態で開くので、その外（透明な背景）は固定される。キャンセルするとグループを消す。
+
+### Grain（粒子・4 種）
+
+Lightroom の「MARUMIE Grain」と同じ Camera Raw の粒子を、写真とは別のレイヤーに作る。仕上げの最後にかける。
+- いちばん上に「MARUMIE Grain（Film 400）」のようなレイヤーを作る：50% グレー → スマートオブジェクト → Camera Raw フィルター（粒子だけ）→ 描画モード リニアライト・不透明度 50%
+- 強さは不透明度で調整する。**50% が Lightroom と同じ強さ**、100% で 2 倍、いらなければ非表示に
+- 粒の量・サイズ・粗さを変えたいときは、そのレイヤーのスマートフィルター「Camera Raw フィルター」をダブルクリック
+- 写真に直接かけた Camera Raw の粒子との差は平均 0.2 レベル（Fine・Film 400）。16mm のような大きい粒は、Lightroom では写真が少しぼけるが、このレイヤーではぼけない
+- 下のレイヤーを直しても、粒子はそのまま上に乗る
 
 ### Liquify All Layers
 
@@ -282,7 +309,7 @@ Lightroom Classic の現像プリセット（グループ「MARUMIE」、install
 ## 作り直すとき（開発用）
 
 - `dev/make_hidamari_profile.py`：Hidamari の LUT を Lightroom / Camera Raw のプロファイル（`crs:RGBTable` 入りの .xmp）にする。
-- `dev/make_lr_presets.py`：Lightroom の現像プリセット MARUMIE Cinema（= Hidamari）/ MARUMIE Nijimi / MARUMIE Nijimi（Pro Neg）/ MARUMIE Astia Portrait を作る。
+- `dev/make_lr_presets.py`：Lightroom の現像プリセット MARUMIE Cinema（= Hidamari）/ MARUMIE Nijimi / MARUMIE Nijimi（Pro Neg）/ MARUMIE Astia Portrait と、粒子のプリセット MARUMIE Grain（5 種）を作る。
 - `cube2icc.py`：.cube を `.icc` に変換する（`python3 cube2icc.py 元.cube 出力.icc "名前"`）。
   Photoshop は、スクリプトから .cube のデータを渡しても色を変えないため、デバイスリンクの ICC にして渡している。
 - `MARUMIE_lib.jsxinc` は、レタッチ用スクリプトの共通部品（`#include` で読み込む）。`.jsx` と同じフォルダに置く。

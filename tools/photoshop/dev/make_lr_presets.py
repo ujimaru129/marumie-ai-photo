@@ -121,7 +121,7 @@ def hidamari_look(amount):
    </crs:Look>
 '''
 
-def preset(name, values, look, copyright, uid_name=None):
+def preset(name, values, look, copyright, uid_name=None, group='MARUMIE'):
     uid = uuid.uuid5(uuid.NAMESPACE_URL, 'marumie/preset/' + (uid_name or name)).hex.upper()
     alt = lambda tag, v: f'   <crs:{tag}>\n    <rdf:Alt>\n     <rdf:li xml:lang="x-default">{v}</rdf:li>\n    </rdf:Alt>\n   </crs:{tag}>\n'
     attrs = ''.join(f'   crs:{k}="{v}"\n' for k, v in values.items())
@@ -150,11 +150,22 @@ def preset(name, values, look, copyright, uid_name=None):
             '   crs:ProcessVersion="15.4"\n'
             + attrs +
             '   crs:HasSettings="True">\n'
-            + alt('Name', name) + alt('ShortName', '') + alt('SortName', '') + alt('Group', 'MARUMIE') + alt('Description', '')
+            + alt('Name', name) + alt('ShortName', '') + alt('SortName', '') + alt('Group', group) + alt('Description', '')
             + look +
             '  </rdf:Description>\n'
             ' </rdf:RDF>\n'
             '</x:xmpmeta>\n')
+
+# 仕上げの粒子（2026-12-18、ユーザーの希望「ノイズのプリセットを作りたい」）。グループ「MARUMIE Grain」。
+# 粒子の 3 項目だけを書く（ほかの設定は変えない）ので、Cinema・Nijimi などのあとに重ねて押す（粒子は置きかわる）。
+# 数値は量 / サイズ / 粗さ。Photoshop の Grain アクションも同じ数値（make_lr_presets.py と MARUMIE Grain *.jsx をそろえる）。
+GRAIN = [
+    ('MARUMIE Grain 0 Off', '0', '25', '50'),        # 粒子を取る
+    ('MARUMIE Grain 1 Fine', '15', '15', '35'),      # 細かく控えめ（肌のアップ向き）
+    ('MARUMIE Grain 2 Film 400', '25', '25', '50'),  # ふつうのフィルムの粒
+    ('MARUMIE Grain 3 Film 800', '40', '35', '60'),  # はっきり見える粒（夜・室内）
+    ('MARUMIE Grain 4 16mm', '60', '55', '70'),      # 粗くて強い粒
+]
 
 if __name__ == '__main__':
     d = sys.argv[1] if len(sys.argv) > 1 else '.'
@@ -168,3 +179,6 @@ if __name__ == '__main__':
                uid_name='MARUMIE Nijimi Pro Neg'))
     open(f'{d}/MARUMIE Astia Portrait Preset.xmp', 'w', encoding='utf-8').write(
         preset('MARUMIE Astia Portrait', dict(ASTIA, CameraProfile='Camera ASTIA/Soft'), '', 'MARUMIE'))
+    for name, a, s, f in GRAIN:
+        open(f'{d}/{name} Preset.xmp', 'w', encoding='utf-8').write(
+            preset(name, {'GrainAmount': a, 'GrainSize': s, 'GrainFrequency': f}, '', 'MARUMIE', group='MARUMIE Grain'))

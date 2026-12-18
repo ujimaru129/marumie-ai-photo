@@ -247,3 +247,34 @@ M.palette = function (name) {
     alert('MARUMIE Palette ' + name + ' でエラー: ' + e + '（' + e.line + '行目）');
   }
 };
+
+// 仕上げの粒子（Grain アクション）。Lightroom のプリセット「MARUMIE Grain」と同じ Camera Raw の粒子を、
+// 写真とは別のレイヤーに作る：50% グレー → スマートオブジェクト → Camera Raw フィルター（粒子だけ）→ リニアライト 50%。
+// リニアライト 50% は「グレーとの差をそのまま足す」なので、写真に直接かけた粒子と同じ（差は平均 0.2 レベル。
+// 16mm のような大きい粒は、直接かけると写真が少しぼけるが、こちらはぼけない）。
+// 不透明度 50% が Lightroom と同じ強さ（100% で 2 倍）。粒の量・サイズ・粗さは、スマートフィルター「Camera Raw フィルター」をダブルクリックで変えられる。
+M.grain = function (label, amount, size, rough) {
+  var doc = M.doc(); if (!doc) return;
+  try {
+    doc.activeLayer = doc.layers[0];
+    var l = doc.artLayers.add();
+    if (l.parent != doc) l.move(doc.layers[0], ElementPlacement.PLACEBEFORE);
+    var f = new ActionDescriptor();
+    f.putEnumerated(M.c('Usng'), M.c('FlCn'), M.c('Gry '));
+    f.putUnitDouble(M.c('Opct'), M.c('#Prc'), 100);
+    f.putEnumerated(M.c('Md  '), M.c('BlnM'), M.c('Nrml'));
+    executeAction(M.c('Fl  '), f, DialogModes.NO);
+    executeAction(M.s('newPlacedLayer'), undefined, DialogModes.NO);
+    l = doc.activeLayer;
+    var acr = new ActionDescriptor();
+    acr.putString(M.c('XMPp'), '<x:xmpmeta xmlns:x="adobe:ns:meta/"><rdf:RDF xmlns:rdf="http://www.w3.org/1999/02/22-rdf-syntax-ns#">' +
+      '<rdf:Description rdf:about="" xmlns:crs="http://ns.adobe.com/camera-raw-settings/1.0/" crs:Version="19.0" crs:ProcessVersion="15.4"' +
+      ' crs:GrainAmount="' + amount + '" crs:GrainSize="' + size + '" crs:GrainFrequency="' + rough + '"/></rdf:RDF></x:xmpmeta>');
+    executeAction(M.s('Adobe Camera Raw Filter'), acr, DialogModes.NO);
+    l.blendMode = BlendMode.LINEARLIGHT;
+    l.opacity = 50;
+    l.name = 'MARUMIE Grain（' + label + '）';
+  } catch (e) {
+    alert('MARUMIE Grain でエラー: ' + e + '（' + e.line + '行目）');
+  }
+};
