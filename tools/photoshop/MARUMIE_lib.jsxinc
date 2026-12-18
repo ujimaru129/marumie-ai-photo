@@ -396,3 +396,44 @@ M.catchlight = function (shape, label) {
     executeAction(how == SelectionType.REPLACE ? M.c('setd') : M.c('SbtF'), d, DialogModes.NO);
   }
 };
+
+// スタンプ用レイヤー（Clone Layer アクション）。スマートオブジェクトをラスタライズせずに、コピースタンプでいらない物を消すため。
+// 選んでいるレイヤー（スマートオブジェクトなど）のすぐ上に空のレイヤー「MARUMIE スタンプ（元の名前）」を作り、
+// 元のレイヤーにクリッピングしてリンクする（元を動かすと、消した所もいっしょに動く）。
+// コピースタンプツールを選び、サンプルを「現在のレイヤー以下」にする（上にある調整レイヤーを拾わないので、色が二重にかからない）。
+// スタンプ用レイヤーを選んだまま実行したときは、レイヤーは作らずツールだけ用意する。
+M.cloneLayer = function () {
+  var doc = M.doc(); if (!doc) return;
+  var src = doc.activeLayer, l = src;
+  if (!/^MARUMIE スタンプ/.test(src.name)) {
+    l = doc.artLayers.add();
+    l.move(src, ElementPlacement.PLACEBEFORE);   // アクションから動かすと、いちばん上にできることがある
+    l.name = 'MARUMIE スタンプ（' + src.name + '）';
+    if (src.typename == 'ArtLayer') {
+      try { l.grouped = true; } catch (e) {}   // 元の絵がある所だけに見える（切り抜いた人物のスマートオブジェクトなど）
+      try { l.link(src); } catch (e) {}
+    }
+    doc.activeLayer = l;
+  }
+  M.cloneTool();
+};
+
+// コピースタンプツールを選び、サンプルを「現在のレイヤー以下」にする（ほかの設定はそのまま）
+M.cloneTool = function () {
+  var d = new ActionDescriptor(), r = new ActionReference();
+  r.putClass(M.s('cloneStampTool'));
+  d.putReference(M.c('null'), r);
+  executeAction(M.c('slct'), d, DialogModes.NO);
+  var g = new ActionReference();
+  g.putProperty(M.c('Prpr'), M.s('currentToolOptions'));
+  g.putEnumerated(M.c('capp'), M.c('Ordn'), M.c('Trgt'));
+  var o = executeActionGet(g).getObjectValue(M.s('currentToolOptions'));
+  // StmS＝ほかのレイヤーも見る、StmB＝下のレイヤーだけ。両方オンで「現在のレイヤー以下」（StmS だけなら「すべてのレイヤー」、両方オフなら「現在のレイヤー」）
+  o.putBoolean(M.c('StmS'), true);
+  o.putBoolean(M.c('StmB'), true);
+  var sd = new ActionDescriptor(), sr = new ActionReference();
+  sr.putClass(M.s('cloneStampTool'));
+  sd.putReference(M.c('null'), sr);
+  sd.putObject(M.c('T   '), M.s('currentToolOptions'), o);
+  executeAction(M.c('setd'), sd, DialogModes.NO);
+};
