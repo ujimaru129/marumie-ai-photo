@@ -278,3 +278,121 @@ M.grain = function (label, amount, size, rough) {
     alert('MARUMIE Grain でエラー: ' + e + '（' + e.line + '行目）');
   }
 };
+
+// キャッチライト（Catchlight アクション）。瞳（黒目）を楕円選択ツールで囲んでから実行する（両目は Shift で足す）。
+// 囲んだ範囲をチャンネルに保存し、縦の帯（と、だめなら横の帯）で区切って「選択が空の所」を探し、瞳 1 つずつの位置と大きさ（直径 d）を出す。
+// （作業用パスで読む方法は、アクションから動かすと片目分しか読めず、Action Manager で読むと Photoshop が落ちたので使わない）
+//   shape 'round'  … 丸（直径 0.17d、瞳の中心から左へ 0.13d・上へ 0.15d ＝ 瞳孔のふちの左上）
+//   shape 'box'    … 縦長の四角（ソフトボックス・窓。幅 0.15d・高さ 0.21d、位置は丸と同じ）
+//   shape 'ring'   … リング（リングライト。瞳の中心に直径 0.50d・太さ 0.045d）
+//   どれも長辺ではなく瞳の直径 d に合わせてぼかす（d × 0.02）、不透明度 85%
+// グループ「MARUMIE Catchlight」に、選択した瞳の形のマスクを付ける（光が瞳からはみ出さない）。マスクはグループとの連結を外すので、
+// グループを移動ツールで動かすと、両目の光がそろって動き、マスクは瞳に残る。
+M.catchlight = function (shape, label) {
+  var doc = M.doc(); if (!doc) return;
+  if (!M.hasSelection(doc)) { alert('瞳（黒目）を楕円選択ツールで囲んでから実行してください（両目は Shift を押しながら足す）'); return; }
+  var units = app.preferences.rulerUnits;
+  app.preferences.rulerUnits = Units.PIXELS;
+  var g = null, CH = 'MARUMIE tmp catchlight';
+  try {
+    var ch = doc.channels.add();
+    ch.name = CH;
+    doc.selection.store(ch);
+    doc.activeChannels = doc.componentChannels;
+    var B = px(doc.selection.bounds);
+    var eyes = split(B, true);
+    if (eyes.length < 2 && (B[3] - B[1]) > 1.6 * (B[2] - B[0])) eyes = split(B, false);   // 縦に並んでいる（横向きの顔）
+    var list = [];
+    for (var i = 0; i < eyes.length; i++) {
+      var b = eyes[i];
+      if (b[2] - b[0] >= 6 && b[3] - b[1] >= 6) list.push({ cx: (b[0] + b[2]) / 2, cy: (b[1] + b[3]) / 2, d: ((b[2] - b[0]) + (b[3] - b[1])) / 2 });
+    }
+    if (!list.length) { alert('瞳の選択が小さすぎます。黒目全体を楕円で囲んでください'); return; }
+
+    g = M.topGroup(doc, 'MARUMIE Catchlight（' + label + '）');
+    doc.selection.load(doc.channels.getByName(CH));
+    M.mask('RvlS');
+    // マスクとグループの連結を外す（グループを動かしても瞳の形のマスクは動かない）
+    var ld = new ActionDescriptor(), lr = new ActionReference(), lv = new ActionDescriptor();
+    lr.putEnumerated(M.c('Lyr '), M.c('Ordn'), M.c('Trgt'));
+    ld.putReference(M.c('null'), lr);
+    lv.putBoolean(M.s('userMaskLinked'), false);
+    ld.putObject(M.c('T   '), M.c('Lyr '), lv);
+    executeAction(M.c('setd'), ld, DialogModes.NO);
+    doc.selection.deselect();
+
+    var white = new SolidColor(); white.rgb.red = 255; white.rgb.green = 255; white.rgb.blue = 255;
+    for (var k = 0; k < list.length; k++) {
+      var e = list[k], d = e.d;
+      doc.activeLayer = g;
+      var l = doc.artLayers.add();
+      if (l.parent != g) l.move(g, ElementPlacement.INSIDE);
+      l.name = 'キャッチライト ' + (k + 1);
+      if (shape == 'ring') {
+        var ro = Math.max(3, d * 0.25), t = Math.max(1.2, d * 0.045);
+        ellipse(e.cx, e.cy, ro, SelectionType.REPLACE);
+        ellipse(e.cx, e.cy, ro - t, SelectionType.DIMINISH);
+      } else {
+        var cx = e.cx - d * 0.13, cy = e.cy - d * 0.15;
+        if (shape == 'box') {
+          var hw = Math.max(1, d * 0.075), hh = Math.max(1.4, d * 0.105);
+          doc.selection.select([[cx - hw, cy - hh], [cx + hw, cy - hh], [cx + hw, cy + hh], [cx - hw, cy + hh]]);
+        } else {
+          ellipse(cx, cy, Math.max(1.2, d * 0.085), SelectionType.REPLACE);
+        }
+      }
+      doc.selection.fill(white);
+      doc.selection.deselect();
+      l.applyGaussianBlur(Math.max(0.5, d * 0.02));
+      l.opacity = 85;
+    }
+    doc.activeLayer = g;
+  } catch (e) {
+    if (g) try { g.remove(); } catch (e1) {}
+    alert('MARUMIE Catchlight でエラー: ' + e + '（' + e.line + '行目）');
+  } finally {
+    try { doc.selection.deselect(); } catch (e2) {}
+    try { doc.channels.getByName(CH).remove(); } catch (e3) {}
+    try { doc.activeChannels = doc.componentChannels; } catch (e4) {}
+    app.preferences.rulerUnits = units;
+  }
+
+  function px(b) { return [b[0].as('px'), b[1].as('px'), b[2].as('px'), b[3].as('px')]; }
+  // 範囲 r と保存した選択の重なりの外枠（重ならなければ null）
+  function within(r) {
+    doc.selection.select([[r[0], r[1]], [r[2], r[1]], [r[2], r[3]], [r[0], r[3]]]);
+    doc.selection.load(doc.channels.getByName(CH), SelectionType.INTERSECT);
+    try { return px(doc.selection.bounds); } catch (e) { return null; }
+  }
+  // 外枠 B を帯で区切り、選択がある帯の続きを 1 つの瞳とする（cols: 縦の帯で左右に分ける）
+  function split(B, cols) {
+    var lo = cols ? B[0] : B[1], hi = cols ? B[2] : B[3], other = cols ? (B[3] - B[1]) : (B[2] - B[0]);
+    var step = Math.max(2, Math.floor(other / 4)), runs = [], cur = null;
+    for (var a = lo; a < hi; a += step) {
+      var r = cols ? [a, B[1], Math.min(a + step, hi), B[3]] : [B[0], a, B[2], Math.min(a + step, hi)];
+      var hit = within(r);
+      if (hit) { if (!cur) cur = [a, Math.min(a + step, hi)]; else cur[1] = Math.min(a + step, hi); }
+      else if (cur) { runs.push(cur); cur = null; }
+    }
+    if (cur) runs.push(cur);
+    var out = [];
+    for (var i = 0; i < runs.length; i++) {
+      var b = within(cols ? [runs[i][0], B[1], runs[i][1], B[3]] : [B[0], runs[i][0], B[2], runs[i][1]]);
+      if (b) out.push(b);
+    }
+    doc.selection.deselect();
+    return out;
+  }
+  function ellipse(cx, cy, r, how) {
+    var d = new ActionDescriptor(), rf = new ActionReference(), b = new ActionDescriptor();
+    rf.putProperty(M.c('Chnl'), M.c('fsel'));
+    d.putReference(M.c('null'), rf);
+    b.putUnitDouble(M.c('Top '), M.c('#Pxl'), cy - r);
+    b.putUnitDouble(M.c('Left'), M.c('#Pxl'), cx - r);
+    b.putUnitDouble(M.c('Btom'), M.c('#Pxl'), cy + r);
+    b.putUnitDouble(M.c('Rght'), M.c('#Pxl'), cx + r);
+    d.putObject(how == SelectionType.REPLACE ? M.c('T   ') : M.c('T   '), M.c('Elps'), b);
+    d.putBoolean(M.c('AntA'), true);
+    executeAction(how == SelectionType.REPLACE ? M.c('setd') : M.c('SbtF'), d, DialogModes.NO);
+  }
+};

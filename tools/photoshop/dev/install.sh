@@ -33,3 +33,8 @@ for f in "$SRC"/../../assets/luts/MARUMIE_Photobook_*_Preset.xmp; do
   b="$(basename "$f" _Preset.xmp)"
   cp "$f" "$HOME/Library/Application Support/Adobe/CameraRaw/Settings/${b//_/ } Preset.xmp"
 done
+# Lightroom Classic のマスクの「効果」プリセット（キャッチライト。Lightroom を開き直すと「効果」の一覧に出る）
+LAP="$HOME/Library/Application Support/Adobe/Lightroom/Local Adjustment Presets"
+mkdir -p "$LAP"
+cp "$SRC"/../../assets/luts/MARUMIE_Catchlight.lrtemplate "$LAP/MARUMIE Catchlight.lrtemplate"
+cp "$SRC"/../../assets/luts/MARUMIE_Catchlight_Soft.lrtemplate "$LAP/MARUMIE Catchlight（控えめ）.lrtemplate"

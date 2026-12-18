@@ -271,6 +271,29 @@ GRAIN = [
     ('MARUMIE Grain 4 16mm', '60', '55', '70'),      # 粗くて強い粒
 ]
 
+
+# ---- マスクの効果プリセット（2026-12-18、ユーザーの希望「目にキャッチライトが入っていないときに足す機能」）----
+# Lightroom Classic の「マスク」で、円形グラデーションかブラシを瞳に小さく描いて、「効果」で選ぶ。
+# Local Adjustment Presets フォルダの .lrtemplate（Lua）。値は -1〜1（露光量は ±4 EV を ±1 で表す）。
+# 暗い瞳に白い点を作るため、露光量と白レベルを上げ、かすみの除去をマイナスにして黒を持ち上げ、彩度を落とす。
+LOCAL_KEYS = ('blacks2012', 'clarity2012', 'contrast2012', 'defringe', 'dehaze', 'exposure', 'exposure2012', 'highlights2012',
+              'luminanceNoise', 'moire', 'saturation', 'shadows2012', 'sharpness', 'temperature', 'texture', 'tint',
+              'toningHue', 'toningLuminance', 'toningSaturation', 'whites2012')
+CATCHLIGHT = [
+    ('MARUMIE Catchlight', {'exposure2012': 0.5, 'whites2012': 0.8, 'highlights2012': 0.5, 'shadows2012': 0.6,
+                            'blacks2012': 0.6, 'dehaze': -0.7, 'saturation': -0.8}),
+    ('MARUMIE Catchlight（控えめ）', {'exposure2012': 0.3, 'whites2012': 0.5, 'highlights2012': 0.3, 'shadows2012': 0.4,
+                                   'blacks2012': 0.4, 'dehaze': -0.4, 'saturation': -0.6}),
+]
+
+def local_preset(name, values):
+    uid = str(uuid.uuid5(uuid.NAMESPACE_URL, 'marumie/local/' + name)).upper()
+    v = {k: 0 for k in LOCAL_KEYS}
+    v.update(values)
+    body = ''.join(f'\t\t{k} = {v[k]},\n' for k in sorted(v))
+    return (f's = {{\n\tid = "{uid}",\n\tinternalName = "{name}",\n\ttitle = "{name}",\n'
+            f'\ttype = "LocalizedAdjustmentPreset",\n\tvalue = {{\n{body}\t}},\n\tversion = 0,\n}}\n')
+
 if __name__ == '__main__':
     d = sys.argv[1] if len(sys.argv) > 1 else '.'
     # ID は最初の名前（MARUMIE Hidamari）のまま
@@ -289,3 +312,5 @@ if __name__ == '__main__':
     for name, values, curve in PHOTOBOOK:
         open(f'{d}/{name} Preset.xmp', 'w', encoding='utf-8').write(
             preset(name, values, '', 'MARUMIE', group='MARUMIE Photobook', curve=curve))
+    for name, values in CATCHLIGHT:
+        open(f'{d}/{name}.lrtemplate', 'w', encoding='utf-8').write(local_preset(name, values))

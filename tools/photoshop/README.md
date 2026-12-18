@@ -34,6 +34,9 @@
 | Fabric Smooth | 服の細かいシワ・毛羽立ちをならす（先に服をオブジェクト選択で選ぶ） |
 | Fabric Smooth (Strong) | 服の大きめのシワ（引っぱりジワ・折れジワ）までならす |
 | Eye & Detail | 目・まつ毛・唇を少しくっきり・明るくする（仕上げの最後に） |
+| Catchlight (Round) | 目にキャッチライト（丸い光）を足す。瞳を楕円選択ツールで囲んでから実行（両目は Shift で足す） |
+| Catchlight (Softbox) | 同じく、縦長の四角い光（ソフトボックス・窓の光） |
+| Catchlight (Ring) | 同じく、リング形の光（リングライト） |
 | Nijimi Finish | いちばん最後にかけて、全体を CineStill 800T 風の色（影に青み・光のまわりに赤いにじみ・粒子）でそろえる |
 | Hidamari Finish | いちばん最後にかけて、昼の室内・夕方の窓の光に合うフィルム風の色（黒が少し浮く・影は青緑・中間は黄み・粒子）でそろえる |
 | Grain: Fine | 仕上げの粒子（細かく控えめ・肌のアップ向き）。いちばん上に粒子のレイヤーを足す。Lightroom の「MARUMIE Grain 1 Fine」と同じ粒 |
@@ -69,7 +72,7 @@
 | ファイル | 中身 |
 |---|---|
 | `MARUMIE.atn` | アクションのセット。Photoshop に読み込み済み。消えたときは、アクションパネルのメニュー >「アクションを読み込み...」でこのファイルを選ぶ |
-| `MARUMIE Soft Light.jsx` ほか `.jsx` 37本と `MARUMIE_lib.jsxinc` | アクションが呼び出すスクリプト。**このフォルダの場所から動かさないこと**（アクションがこの場所を見ている） |
+| `MARUMIE Soft Light.jsx` ほか `.jsx` 40本と `MARUMIE_lib.jsxinc` | アクションが呼び出すスクリプト。**このフォルダの場所から動かさないこと**（アクションがこの場所を見ている） |
 | `MARUMIE_Day.icc` / `MARUMIE_Night.icc` | 色調の LUT を、Photoshop のカラールックアップがスクリプトから読める形式（デバイスリンク）にしたもの。中身は .cube と同じ |
 | `MARUMIE_DayTeal_Smoky_65.cube` / `MARUMIE_NightTeal_Smoky_65.cube` | 色調の元の LUT。ほかのアプリ（Premiere、DaVinci、Lightroom のプロファイルなど）でも使える |
 | `MARUMIE_Hidamari.icc` / `MARUMIE_Hidamari_33.cube` | Hidamari Finish の LUT。.icc は Photoshop 用（install.sh が .cube から作る）、.cube はほかのアプリ用。Lightroom 用のプロファイルは Camera Raw の設定フォルダに別に入れてある |
@@ -299,6 +302,29 @@ Lightroom の「MARUMIE Grain」と同じ Camera Raw の粒子を、写真とは
 - 写真に直接かけた Camera Raw の粒子との差は平均 0.2 レベル（Fine・Film 400）。16mm のような大きい粒は、Lightroom では写真が少しぼけるが、このレイヤーではぼけない
 - 下のレイヤーを直しても、粒子はそのまま上に乗る
 
+### Catchlight（キャッチライト・3 種）
+
+目にキャッチライト（光の写り込み）が入っていないときに足す。
+1. 楕円選択ツール（M）で、瞳（黒目）をぴったり囲む。両目のときは Shift を押しながらもう片方を囲んで足す。
+2. Catchlight (Round) / (Softbox) / (Ring) のどれかを実行する。
+3. グループ「MARUMIE Catchlight（丸）」などの中に、瞳ごとの白い光のレイヤー「キャッチライト 1・2」ができる。
+
+| 形 | 大きさと位置（d = 囲んだ瞳の直径） |
+|---|---|
+| Round（丸） | 直径 0.17d。瞳の中心から左へ 0.13d・上へ 0.15d（瞳孔のふちの左上） |
+| Softbox（四角） | 縦長の四角 幅 0.15d・高さ 0.21d。位置は丸と同じ |
+| Ring（リング） | 瞳の中心に、直径 0.50d・太さ 0.045d の輪 |
+
+- 光は d × 0.02 だけぼかし、不透明度 85%。明るさは各レイヤーの不透明度で調整する。
+- グループには、囲んだ瞳の形のマスクが付いている（光が瞳からはみ出さない）。マスクはグループとの連結を外してあるので、**グループを移動ツール（V）で動かすと、両目の光がそろって動き、マスクは瞳に残る**。ほかの写り込みやライトの向きに合わせて動かす。1 つだけ動かすときは、その「キャッチライト」レイヤーを選んで動かす。
+- 選択範囲がないときは、囲むように案内が出る。
+
+Lightroom Classic で使うとき（マスクの「効果」プリセット。install.sh が Lightroom の Local Adjustment Presets フォルダに置く。Lightroom を開き直すと出る）：
+1. 現像モジュールの「マスク」で「円形グラデーション」（またはブラシ）を選び、瞳の中に小さく描く（ぼかしは 30〜50 くらい）。
+2. マスクのパネルの上の「効果」から「**MARUMIE Catchlight**」（白くはっきり）か「**MARUMIE Catchlight（控えめ）**」（やわらかい光）を選ぶ。
+3. 1 つ描いたら、右クリック →「複製」でもう片方の目に動かすと、同じ大きさになる。
+- 中身：露光量 +2・白レベル +80・ハイライト +50・シャドウ +60・黒レベル +60・かすみの除去 −70・彩度 −80（控えめは 露光量 +1.2・白 +50・ハイライト +30・シャドウ +40・黒 +40・かすみ −40・彩度 −60）。暗い瞳の中でも白い点になるように、黒を持ち上げて色を抜いている。
+
 ### Liquify All Layers
 
 調整レイヤー（Shadow Lift など）やグループ（Elbow Smooth など）を作ったあとに、写真全体へ「ゆがみ」をかけるためのアクション。
@@ -325,7 +351,7 @@ Lightroom の「MARUMIE Grain」と同じ Camera Raw の粒子を、写真とは
 ## 作り直すとき（開発用）
 
 - `dev/make_hidamari_profile.py`：Hidamari の LUT を Lightroom / Camera Raw のプロファイル（`crs:RGBTable` 入りの .xmp）にする。
-- `dev/make_lr_presets.py`：Lightroom の現像プリセット MARUMIE Cinema（= Hidamari）/ MARUMIE Nijimi / MARUMIE Nijimi（Pro Neg）/ MARUMIE Astia Portrait と、粒子のプリセット MARUMIE Grain（5 種）、写真集用の MARUMIE Photobook（6 種）を作る。
+- `dev/make_lr_presets.py`：Lightroom の現像プリセット MARUMIE Cinema（= Hidamari）/ MARUMIE Nijimi / MARUMIE Nijimi（Pro Neg）/ MARUMIE Astia Portrait と、粒子のプリセット MARUMIE Grain（5 種）、写真集用の MARUMIE Photobook（6 種）、マスクの効果プリセット MARUMIE Catchlight（2 種、.lrtemplate）を作る。
 - `cube2icc.py`：.cube を `.icc` に変換する（`python3 cube2icc.py 元.cube 出力.icc "名前"`）。
   Photoshop は、スクリプトから .cube のデータを渡しても色を変えないため、デバイスリンクの ICC にして渡している。
 - `MARUMIE_lib.jsxinc` は、レタッチ用スクリプトの共通部品（`#include` で読み込む）。`.jsx` と同じフォルダに置く。
