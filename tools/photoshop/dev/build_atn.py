@@ -41,6 +41,7 @@ ACTIONS = [
     ('Catchlight (Softbox)', 'MARUMIE Catchlight Softbox.jsx'),
     ('Catchlight (Ring)', 'MARUMIE Catchlight Ring.jsx'),
     ('Clone Layer', 'MARUMIE Clone Layer.jsx'),
+    ('Remove All Layers', 'MARUMIE Remove All Layers.jsx'),
     ('Nijimi Finish', 'MARUMIE Nijimi Finish.jsx'),
     ('Hidamari Finish', 'MARUMIE Hidamari Finish.jsx'),
     ('Grain: Fine', 'MARUMIE Grain Fine.jsx'),

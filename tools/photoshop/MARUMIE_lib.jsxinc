@@ -418,6 +418,26 @@ M.cloneLayer = function () {
   M.cloneTool();
 };
 
+// 削除ツールを写真全体（すべてのレイヤー）に効かせる用意をする（Remove All Layers アクション）。
+// いちばん上に空のレイヤー「MARUMIE 削除（全レイヤー）」を作って選び、削除ツールに切り替える。
+// いちばん上がもうそのレイヤーなら、増やさずに選び直す。途中に埋もれているときは、上に重ねた色調が抜けるので動かさず、新しく作る。
+M.removeLayer = function () {
+  var doc = M.doc(); if (!doc) return;
+  var NAME = 'MARUMIE 削除（全レイヤー）', top = doc.layers[0], l;
+  if (top.typename == 'ArtLayer' && top.name == NAME) {
+    l = top;
+  } else {
+    doc.activeLayer = top;
+    l = doc.artLayers.add();
+    if (doc.layers[0] != l) l.move(doc.layers[0], ElementPlacement.PLACEBEFORE);   // グループの中や途中にできることがある
+    l.name = NAME;
+  }
+  l.visible = true;
+  doc.activeLayer = l;
+  doc.activeChannels = doc.componentChannels;   // マスクを選んだままにしない
+  app.currentTool = 'removeTool';
+};
+
 // コピースタンプツールを選び、サンプルを「現在のレイヤー以下」にする（ほかの設定はそのまま）
 M.cloneTool = function () {
   var d = new ActionDescriptor(), r = new ActionReference();
