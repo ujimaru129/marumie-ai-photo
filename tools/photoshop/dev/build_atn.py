@@ -31,6 +31,7 @@ ACTIONS = [
     ('Face Smooth', 'MARUMIE Face Smooth.jsx'),
     ('Shadow Lift', 'MARUMIE Shadow Lift.jsx'),
     ('Redness Fix', 'MARUMIE Redness Fix.jsx'),
+    ('Dark Patch Fix', 'MARUMIE Dark Patch Fix.jsx'),
     ('Skin Tone Match', 'MARUMIE Skin Tone Match.jsx'),
     ('Dodge & Burn', 'MARUMIE Dodge & Burn.jsx'),
     ('Fabric Smooth', 'MARUMIE Fabric Smooth.jsx'),

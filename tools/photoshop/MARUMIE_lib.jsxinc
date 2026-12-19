@@ -609,3 +609,139 @@ M.skinSmooth = function (o) {
     executeAction(cTID('AppI'), d, DialogModes.NO);
   }
 };
+
+// 肌の黒ずみを、まわりの肌の色と明るさにそろえる（Dark Patch Fix アクション）。先に黒ずみをなげなわで囲んでおく。
+//   Fill（まわりの肌色）… 囲んだ所を抜いた肌だけを、大きいぼかし → 小さいぼかしの順に重ねて、穴をなめらかに埋めたもの
+//   Texture（質感）      … 元 − 少しぼかした肌（長辺の 0.06% より細かいもの）。元の肌のきめをそのまま戻す
+// 肌かどうかは赤チャンネルの明るさで見る（まわりの肌の中央値の 35% 以下は肌でない、55% 以上は肌）。
+// 青が赤より明るい所も肌から外す。青や黒の水着・服は、囲みが少しかかっても変わらない。赤・白・肌色の服には、かからないように囲む。
+M.darkPatch = function () {
+  var doc = M.doc(); if (!doc) return;
+  if (!M.hasSelection(doc)) { alert('黒ずみをなげなわツールで、ひとまわり大きめに囲んでから実行してください'); return; }
+  var units = app.preferences.rulerUnits;
+  app.preferences.rulerUnits = Units.PIXELS;
+  var AREA = 'MARUMIE tmp area', SKIN = 'MARUMIE tmp skin', HUE = 'MARUMIE tmp hue', g = null;
+  try {
+    var r = M.long(doc), W = doc.width.as('px'), H = doc.height.as('px');
+    M.storeSelection(doc);
+    var b = doc.selection.bounds, mg = r * 0.06;
+    var x0 = Math.max(0, b[0].as('px') - mg), y0 = Math.max(0, b[1].as('px') - mg), x1 = Math.min(W, b[2].as('px') + mg), y1 = Math.min(H, b[3].as('px') + mg);
+
+    // まわりの肌の明るさ（囲みのすぐ外側の赤チャンネル。暗い 40% は服や背景とみなして除いた中央値）
+    doc.selection.expand(Math.max(4, Math.min(100, Math.round(r * 0.005))));
+    doc.selection.load(doc.channels.getByName(AREA), SelectionType.DIMINISH);
+    var hist = doc.channels[0].histogram, n = 0, acc = 0, med = 255;
+    for (var i = 0; i < 256; i++) n += hist[i];
+    for (var i = 0; i < 256; i++) { acc += hist[i]; if (acc >= n * 0.7) { med = i; break; } }
+    doc.selection.deselect();
+    if (med < 30) throw new Error('まわりに肌が見つかりません。黒ずみのまわりに肌が残るように囲んでください');
+
+    g = M.topGroup(doc, 'MARUMIE Dark Patch Fix');
+    var texl = M.stamp(doc, g, 'Texture（質感）');
+    var cut = M.stamp(doc, g, 'MARUMIE_tmp_cut');
+
+    // 肌の範囲のチャンネル
+    var sk = doc.channels[0].duplicate();
+    sk.name = SKIN;
+    doc.activeChannels = [doc.channels.getByName(SKIN)];
+    blurChannel(Math.max(0.5, r * 0.0002));   // 境目のギザギザを防ぐ
+    levels(Math.round(med * 0.35), Math.round(med * 0.55));
+    // 青が赤より明るい所（青い服・明るい縁取りなど）は肌から外す：(赤 + 反転した青) ÷ 2 は、赤＝青のとき 127.5
+    doc.activeChannels = doc.componentChannels;
+    var hu = doc.channels[0].duplicate();
+    hu.name = HUE;
+    doc.activeChannels = [doc.channels.getByName(HUE)];
+    var ad = new ActionDescriptor(), ac = new ActionDescriptor(), ar = new ActionReference();
+    ar.putEnumerated(M.c('Chnl'), M.c('Chnl'), M.c('Bl  '));
+    ar.putEnumerated(M.c('Lyr '), M.c('Ordn'), M.c('Mrgd'));
+    ac.putReference(M.c('T   '), ar);
+    ac.putBoolean(M.c('Invr'), true);
+    ac.putEnumerated(M.c('Clcl'), M.c('Clcn'), M.c('Add '));
+    ac.putDouble(M.c('Scl '), 2);
+    ac.putInteger(M.c('Ofst'), 0);
+    ad.putObject(M.c('With'), M.c('Clcl'), ac);
+    executeAction(M.c('AppI'), ad, DialogModes.NO);
+    blurChannel(Math.max(0.5, r * 0.0002));
+    levels(119, 126);
+    doc.selection.load(doc.channels.getByName(HUE));
+    doc.selection.invert();
+    doc.activeChannels = [doc.channels.getByName(SKIN)];
+    var black = new SolidColor(); black.rgb.red = black.rgb.green = black.rgb.blue = 0;
+    doc.selection.fill(black);
+    doc.selection.deselect();
+    doc.activeChannels = doc.componentChannels;
+
+    // 囲みの近くの肌だけを残す
+    doc.activeLayer = cut;
+    doc.selection.select([[x0, y0], [x1, y0], [x1, y1], [x0, y1]]);
+    doc.selection.load(doc.channels.getByName(SKIN), SelectionType.INTERSECT);
+    doc.selection.invert();
+    doc.selection.clear();
+    doc.selection.deselect();
+    var tb = M.blurSolid(cut, Math.max(1, r * 0.0006), 'MARUMIE_tmp_blur');
+
+    // 色の元：囲んだ所と、服などとの境目のにじみを抜く
+    doc.activeLayer = cut;
+    doc.selection.load(doc.channels.getByName(SKIN));
+    doc.selection.contract(Math.max(2, Math.round(r * 0.0007)));
+    doc.selection.invert();
+    doc.selection.load(doc.channels.getByName(AREA), SelectionType.EXTEND);
+    doc.selection.clear();
+    doc.selection.deselect();
+
+    // 大きいぼかしの上に小さいぼかしを重ねて穴を埋める
+    var fill = M.blurSolid(cut, Math.min(1000, r * 0.048), 'MARUMIE_tmp_fill');
+    for (var i = 0; i < 4; i++) { var d = fill.duplicate(); fill = d.merge(); }
+    var k = [0.024, 0.012, 0.006, 0.003];
+    for (var i = 0; i < k.length; i++) {
+      var l = cut.duplicate();
+      l.applyGaussianBlur(r * k[i]);
+      l.move(fill, ElementPlacement.PLACEBEFORE);
+      fill = l.merge();
+    }
+    fill.applyGaussianBlur(r * 0.003);
+    fill.name = 'Fill（まわりの肌色）';
+    cut.remove();
+
+    // 質感 = 元 − 少しぼかした肌
+    doc.activeLayer = texl;
+    M.applyImage(doc, 'MARUMIE_tmp_blur', true);
+    texl.blendMode = BlendMode.LINEARLIGHT;
+    tb.remove();
+    fill.move(texl, ElementPlacement.PLACEAFTER);
+
+    // 囲んだ所（ふちをぼかす）の、肌の所だけに効くマスク
+    doc.activeLayer = g;
+    doc.selection.load(doc.channels.getByName(AREA));
+    doc.selection.feather(Math.max(1, r * 0.003));
+    doc.selection.load(doc.channels.getByName(SKIN), SelectionType.INTERSECT);
+    M.mask('RvlS');
+    g.opacity = 90;
+  } catch (e) {
+    if (g) try { g.remove(); } catch (e1) {}
+    alert('MARUMIE Dark Patch Fix でエラー: ' + e + '（' + e.line + '行目）');
+  } finally {
+    try { doc.selection.deselect(); } catch (e2) {}
+    try { doc.channels.getByName(AREA).remove(); } catch (e3) {}
+    try { doc.channels.getByName(SKIN).remove(); } catch (e4) {}
+    try { doc.channels.getByName(HUE).remove(); } catch (e6) {}
+    try { doc.activeChannels = doc.componentChannels; } catch (e5) {}
+    app.preferences.rulerUnits = units;
+  }
+  function blurChannel(radius) {
+    var bd = new ActionDescriptor();
+    bd.putUnitDouble(M.c('Rds '), M.c('#Pxl'), radius);
+    executeAction(M.c('GsnB'), bd, DialogModes.NO);
+  }
+  function levels(lo, hi) {
+    var lv = new ActionDescriptor(), la = new ActionList(), o = new ActionDescriptor(), lr = new ActionReference(), li = new ActionList();
+    lv.putEnumerated(M.s('presetKind'), M.s('presetKindType'), M.s('presetKindCustom'));
+    lr.putEnumerated(M.c('Chnl'), M.c('Ordn'), M.c('Trgt'));
+    o.putReference(M.c('Chnl'), lr);
+    li.putInteger(lo); li.putInteger(hi);
+    o.putList(M.c('Inpt'), li);
+    la.putObject(M.c('LvlA'), o);
+    lv.putList(M.c('Adjs'), la);
+    executeAction(M.c('Lvls'), lv, DialogModes.NO);
+  }
+};

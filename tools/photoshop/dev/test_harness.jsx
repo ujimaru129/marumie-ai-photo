@@ -40,6 +40,7 @@ run('MARUMIE Dodge & Burn.jsx');
 run('MARUMIE Eye & Detail.jsx');
 run('MARUMIE Skin Tone Match.jsx', rect);
 run('MARUMIE Skin Tone Match.jsx');            // 範囲なし → メッセージが出るはず
+run('MARUMIE Dark Patch Fix.jsx', rect);
 run('MARUMIE Fabric Smooth.jsx', rect);
 run('MARUMIE Fabric Smooth Strong.jsx', rect);
 run('MARUMIE Fabric Smooth.jsx');              // 範囲なし → メッセージが出るはず
