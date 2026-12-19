@@ -32,7 +32,8 @@ function run(file, prep) {
 function rect(d) { d.selection.select([[200, 900], [600, 900], [600, 1300], [200, 1300]]); }
 
 run('MARUMIE Cellulite Smooth Medium.jsx');
-run('MARUMIE Elbow Smooth.jsx');
+run('MARUMIE Body Smooth.jsx');
+run('MARUMIE Face Smooth.jsx');
 run('MARUMIE Shadow Lift.jsx');
 run('MARUMIE Redness Fix.jsx');
 run('MARUMIE Dodge & Burn.jsx');
