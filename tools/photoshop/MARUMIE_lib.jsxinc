@@ -109,8 +109,8 @@ M.harden = function (doc, ch) {
   executeAction(M.c('Lvls'), lv, DialogModes.NO);
   doc.activeChannels = doc.componentChannels;
 };
-// 「被写体を選択」で人物の範囲を一時チャンネルに（失敗したら null）
-M.subject = function (doc, layer) {
+// 「被写体を選択」で人物の範囲を一時チャンネルに（失敗したら null）。soft：髪などの半透明のふちをそのまま残す
+M.subject = function (doc, layer, soft) {
   try {
     doc.activeLayer = layer;
     var sd = new ActionDescriptor();
@@ -119,7 +119,7 @@ M.subject = function (doc, layer) {
     if (!M.hasSelection(doc)) return null;
   } catch (e) { return null; }
   var ch = M.storeSelection(doc);
-  M.harden(doc, ch);
+  if (!soft) M.harden(doc, ch);
   doc.selection.deselect();
   return ch;
 };
@@ -630,17 +630,53 @@ M.skinSmooth = function (o) {
   }
 };
 
+// 選んでいるチャンネルをぼかす／レベル補正する（lo 以下を黒、hi 以上を白に）
+M.blurChannel = function (radius) {
+  var bd = new ActionDescriptor();
+  bd.putUnitDouble(M.c('Rds '), M.c('#Pxl'), radius);
+  executeAction(M.c('GsnB'), bd, DialogModes.NO);
+};
+M.levelsChannel = function (lo, hi) {
+  var lv = new ActionDescriptor(), la = new ActionList(), o = new ActionDescriptor(), lr = new ActionReference(), li = new ActionList();
+  lv.putEnumerated(M.s('presetKind'), M.s('presetKindType'), M.s('presetKindCustom'));
+  lr.putEnumerated(M.c('Chnl'), M.c('Ordn'), M.c('Trgt'));
+  o.putReference(M.c('Chnl'), lr);
+  lo = Math.max(0, Math.min(253, lo)); hi = Math.max(lo + 2, Math.min(255, hi));
+  li.putInteger(lo); li.putInteger(hi);
+  o.putList(M.c('Inpt'), li);
+  la.putObject(M.c('LvlA'), o);
+  lv.putList(M.c('Adjs'), la);
+  executeAction(M.c('Lvls'), lv, DialogModes.NO);
+};
+// 今の選択範囲を黒で塗って、選択を解除する
+M.fillBlack = function (doc) {
+  var k = new SolidColor(); k.rgb.red = k.rgb.green = k.rgb.blue = 0;
+  if (M.hasSelection(doc)) doc.selection.fill(k);
+  doc.selection.deselect();
+};
+
 // 肌の黒ずみを、まわりの肌の色と明るさにそろえる（Dark Patch Fix アクション）。先に黒ずみをなげなわで囲んでおく。
 //   Fill（まわりの肌色）… 囲んだ所を抜いた肌だけを、大きいぼかし → 小さいぼかしの順に重ねて、穴をなめらかに埋めたもの
 //   Texture（質感）      … 元 − 少しぼかした肌（長辺の 0.06% より細かいもの）。元の肌のきめをそのまま戻す
 // 肌かどうかは赤チャンネルの明るさで見る（まわりの肌の中央値の 35% 以下は肌でない、55% 以上は肌）。
 // 青が赤より明るい所も肌から外す。青や黒の水着・服は、囲みが少しかかっても変わらない。赤・白・肌色の服には、かからないように囲む。
 M.darkPatch = function () {
+  M.skinPatch({ title: 'MARUMIE Dark Patch Fix', fill: 'Fill（まわりの肌色）', opacity: 90, ask: '黒ずみをなげなわツールで、ひとまわり大きめに囲んでから実行してください' });
+};
+// 肌のテカリを、まわりの肌の色にそろえる（Shine Fix アクション）。黒ずみと同じ仕組みで、囲んだ中の「光っている所」だけを抜いて埋める。
+// 光っているかどうかは緑チャンネルで見る（赤は肌ではもともと明るく、テカリとの差が出にくい）。
+//   まわりの肌の明るさから白までの 6〜20% を超えた所を「光っている」とみなして抜き、まわりの肌色で埋める（Fill）。
+//   Fill は「比較（暗）」で重ねる：まわりより明るい所だけが下がり、もともと暗い所は変わらない（光っている所だけを差し替えると、ふちに薄い輪が残った）。
+M.shineFix = function () {
+  M.skinPatch({ title: 'MARUMIE Shine Fix', fill: 'Fill（テカリのない肌色）', opacity: 90, shine: true, ask: 'テカっている所をなげなわツールで、ひとまわり大きめに囲んでから実行してください（何か所もあるときは Shift を押しながら足す）' });
+};
+// o: title, fill（埋めたレイヤーの名前）, opacity, ask（範囲がないときのメッセージ）, shine（光っている所だけを埋める）
+M.skinPatch = function (o) {
   var doc = M.doc(); if (!doc) return;
-  if (!M.hasSelection(doc)) { alert('黒ずみをなげなわツールで、ひとまわり大きめに囲んでから実行してください'); return; }
+  if (!M.hasSelection(doc)) { alert(o.ask); return; }
   var units = app.preferences.rulerUnits;
   app.preferences.rulerUnits = Units.PIXELS;
-  var AREA = 'MARUMIE tmp area', SKIN = 'MARUMIE tmp skin', HUE = 'MARUMIE tmp hue', g = null;
+  var AREA = 'MARUMIE tmp area', SKIN = 'MARUMIE tmp skin', HUE = 'MARUMIE tmp hue', HOLE = o.shine ? 'MARUMIE tmp shine' : AREA, g = null;
   try {
     var r = M.long(doc), W = doc.width.as('px'), H = doc.height.as('px');
     M.storeSelection(doc);
@@ -653,19 +689,41 @@ M.darkPatch = function () {
     var hist = doc.channels[0].histogram, n = 0, acc = 0, med = 255;
     for (var i = 0; i < 256; i++) n += hist[i];
     for (var i = 0; i < 256; i++) { acc += hist[i]; if (acc >= n * 0.7) { med = i; break; } }
+    var gm = 0;
+    if (o.shine) {
+      hist = doc.channels[1].histogram; acc = 0;
+      for (var i = 0; i < 256; i++) { acc += hist[i]; if (acc >= n * 0.6) { gm = i; break; } }
+    }
     doc.selection.deselect();
-    if (med < 30) throw new Error('まわりに肌が見つかりません。黒ずみのまわりに肌が残るように囲んでください');
+    if (med < 30) throw new Error('まわりに肌が見つかりません。囲みのまわりに肌が残るように囲んでください');
 
-    g = M.topGroup(doc, 'MARUMIE Dark Patch Fix');
+    g = M.topGroup(doc, o.title);
     var texl = M.stamp(doc, g, 'Texture（質感）');
     var cut = M.stamp(doc, g, 'MARUMIE_tmp_cut');
+
+    // 光っている所のチャンネル（囲みの中だけ）
+    if (o.shine) {
+      var sh = doc.channels[1].duplicate();
+      sh.name = HOLE;
+      doc.activeChannels = [doc.channels.getByName(HOLE)];
+      M.blurChannel(Math.max(0.5, r * 0.0006));
+      M.levelsChannel(Math.round(gm + (255 - gm) * 0.06), Math.round(gm + (255 - gm) * 0.2));
+      doc.selection.load(doc.channels.getByName(AREA));
+      doc.selection.feather(Math.max(1, r * 0.002));
+      doc.selection.invert();
+      M.fillBlack(doc);
+      var hh = doc.channels.getByName(HOLE).histogram, lit = 0;   // 表示中（選んでいる）でないと読めない
+      doc.activeChannels = doc.componentChannels;
+      for (var i = 128; i < 256; i++) lit += hh[i];
+      if (!lit) throw new Error('囲んだ中に、まわりの肌より光っている所が見つかりません');
+    }
 
     // 肌の範囲のチャンネル
     var sk = doc.channels[0].duplicate();
     sk.name = SKIN;
     doc.activeChannels = [doc.channels.getByName(SKIN)];
-    blurChannel(Math.max(0.5, r * 0.0002));   // 境目のギザギザを防ぐ
-    levels(Math.round(med * 0.35), Math.round(med * 0.55));
+    M.blurChannel(Math.max(0.5, r * 0.0002));   // 境目のギザギザを防ぐ
+    M.levelsChannel(Math.round(med * 0.35), Math.round(med * 0.55));
     // 青が赤より明るい所（青い服・明るい縁取りなど）は肌から外す：(赤 + 反転した青) ÷ 2 は、赤＝青のとき 127.5
     doc.activeChannels = doc.componentChannels;
     var hu = doc.channels[0].duplicate();
@@ -681,14 +739,12 @@ M.darkPatch = function () {
     ac.putInteger(M.c('Ofst'), 0);
     ad.putObject(M.c('With'), M.c('Clcl'), ac);
     executeAction(M.c('AppI'), ad, DialogModes.NO);
-    blurChannel(Math.max(0.5, r * 0.0002));
-    levels(119, 126);
+    M.blurChannel(Math.max(0.5, r * 0.0002));
+    M.levelsChannel(119, 126);
     doc.selection.load(doc.channels.getByName(HUE));
     doc.selection.invert();
     doc.activeChannels = [doc.channels.getByName(SKIN)];
-    var black = new SolidColor(); black.rgb.red = black.rgb.green = black.rgb.blue = 0;
-    doc.selection.fill(black);
-    doc.selection.deselect();
+    M.fillBlack(doc);
     doc.activeChannels = doc.componentChannels;
 
     // 囲みの近くの肌だけを残す
@@ -705,7 +761,18 @@ M.darkPatch = function () {
     doc.selection.load(doc.channels.getByName(SKIN));
     doc.selection.contract(Math.max(2, Math.round(r * 0.0007)));
     doc.selection.invert();
-    doc.selection.load(doc.channels.getByName(AREA), SelectionType.EXTEND);
+    if (o.shine) {   // 光のふちのにじみも抜く
+      doc.selection.deselect();
+      doc.selection.load(doc.channels.getByName(HOLE));
+      doc.selection.expand(Math.max(2, Math.min(100, Math.round(r * 0.0015))));
+      doc.selection.load(doc.channels.getByName(SKIN), SelectionType.INTERSECT);
+      if (M.hasSelection(doc)) doc.selection.clear();
+      doc.selection.load(doc.channels.getByName(SKIN));
+      doc.selection.contract(Math.max(2, Math.round(r * 0.0007)));
+      doc.selection.invert();
+    } else {
+      doc.selection.load(doc.channels.getByName(AREA), SelectionType.EXTEND);
+    }
     doc.selection.clear();
     doc.selection.deselect();
 
@@ -720,15 +787,20 @@ M.darkPatch = function () {
       fill = l.merge();
     }
     fill.applyGaussianBlur(r * 0.003);
-    fill.name = 'Fill（まわりの肌色）';
+    fill.name = o.fill;
     cut.remove();
 
     // 質感 = 元 − 少しぼかした肌
     doc.activeLayer = texl;
     M.applyImage(doc, 'MARUMIE_tmp_blur', true);
     texl.blendMode = BlendMode.LINEARLIGHT;
-    tb.remove();
     fill.move(texl, ElementPlacement.PLACEAFTER);
+    if (o.shine) {
+      tb.name = 'Skin（肌の下地）';
+      tb.move(fill, ElementPlacement.PLACEAFTER);
+      fill.blendMode = BlendMode.DARKEN;
+      g.blendMode = BlendMode.NORMAL;   // グループの中だけで重ねる
+    } else tb.remove();
 
     // 囲んだ所（ふちをぼかす）の、肌の所だけに効くマスク
     doc.activeLayer = g;
@@ -736,32 +808,473 @@ M.darkPatch = function () {
     doc.selection.feather(Math.max(1, r * 0.003));
     doc.selection.load(doc.channels.getByName(SKIN), SelectionType.INTERSECT);
     M.mask('RvlS');
-    g.opacity = 90;
+    g.opacity = o.opacity;
   } catch (e) {
     if (g) try { g.remove(); } catch (e1) {}
-    alert('MARUMIE Dark Patch Fix でエラー: ' + e + '（' + e.line + '行目）');
+    alert(o.title + ' でエラー: ' + e + '（' + e.line + '行目）');
   } finally {
     try { doc.selection.deselect(); } catch (e2) {}
     try { doc.channels.getByName(AREA).remove(); } catch (e3) {}
     try { doc.channels.getByName(SKIN).remove(); } catch (e4) {}
+    if (o.shine) try { doc.channels.getByName(HOLE).remove(); } catch (e7) {}
     try { doc.channels.getByName(HUE).remove(); } catch (e6) {}
     try { doc.activeChannels = doc.componentChannels; } catch (e5) {}
     app.preferences.rulerUnits = units;
   }
-  function blurChannel(radius) {
-    var bd = new ActionDescriptor();
-    bd.putUnitDouble(M.c('Rds '), M.c('#Pxl'), radius);
-    executeAction(M.c('GsnB'), bd, DialogModes.NO);
+};
+
+// 後れ毛（輪郭から背景へ飛び出した細い毛）を目立たなくする（Stray Hair アクション）。
+// 人物を抜いた背景に「ダスト＆スクラッチ」をかけて、細い線（長辺の 0.4% くらいまで）だけを消した背景を作る。
+// 人物の形は、細い毛の束を落としてから使う（縮めて広げる）。人物の内側には効かないので、輪郭ぎりぎりまでなでてよい。
+M.strayHair = function () {
+  var doc = M.doc(); if (!doc) return;
+  var units = app.preferences.rulerUnits, AREA = 'MARUMIE tmp area', CORE = 'MARUMIE tmp core', g = null;
+  app.preferences.rulerUnits = Units.PIXELS;
+  try {
+    var r = M.long(doc);
+    doc.selection.deselect();
+    g = M.topGroup(doc, 'MARUMIE Stray Hair');
+    var inner = g.layerSets.add();
+    inner.name = 'Background（背景だけに効く）';
+    var bg = M.stamp(doc, inner, 'MARUMIE_tmp_bg');
+    if (!M.subject(doc, bg)) { g.remove(); alert('「被写体を選択」で人物を選べませんでした。'); return; }
+    // 細い毛の束を落とした人物の形
+    var n = Math.max(1, Math.min(100, Math.round(r * 0.002)));
+    doc.selection.load(doc.channels.getByName(AREA));
+    doc.selection.contract(n);
+    doc.selection.expand(n);
+    var ch = doc.channels.add();
+    ch.name = CORE;
+    doc.selection.store(ch);
+    doc.activeChannels = doc.componentChannels;
+    // 人物を抜いて、まわりの背景の色で埋める（人物の色を拾わないように）
+    doc.activeLayer = bg;
+    doc.selection.expand(Math.max(1, Math.round(r * 0.0005)));
+    doc.selection.clear();
+    doc.selection.deselect();
+    var under = M.blurSolid(bg, r * 0.02, 'MARUMIE_tmp_under');
+    under.move(bg, ElementPlacement.PLACEAFTER);
+    bg = bg.merge();
+    bg.name = 'Clean Background（細い毛を消した背景）';
+    bg.applyDustAndScratches(Math.max(2, Math.min(100, Math.round(r * 0.004))), 5);   // 差が 5 以下の所（背景の粒子）は元のまま
+    // 背景だけに効くマスク
+    doc.activeLayer = inner;
+    doc.selection.load(doc.channels.getByName(CORE));
+    doc.selection.invert();
+    doc.selection.feather(Math.max(0.5, r * 0.0002));
+    M.mask('RvlS');
+    doc.selection.deselect();
+    doc.activeLayer = g;
+    M.mask('HdAl');
+    M.whiteBrush();
+  } catch (e) {
+    if (g) try { g.remove(); } catch (e1) {}
+    alert('MARUMIE Stray Hair でエラー: ' + e + '（' + e.line + '行目）');
+  } finally {
+    try { doc.selection.deselect(); } catch (e2) {}
+    try { doc.channels.getByName(AREA).remove(); } catch (e3) {}
+    try { doc.channels.getByName(CORE).remove(); } catch (e4) {}
+    try { doc.activeChannels = doc.componentChannels; } catch (e5) {}
+    app.preferences.rulerUnits = units;
   }
-  function levels(lo, hi) {
-    var lv = new ActionDescriptor(), la = new ActionList(), o = new ActionDescriptor(), lr = new ActionReference(), li = new ActionList();
-    lv.putEnumerated(M.s('presetKind'), M.s('presetKindType'), M.s('presetKindCustom'));
-    lr.putEnumerated(M.c('Chnl'), M.c('Ordn'), M.c('Trgt'));
-    o.putReference(M.c('Chnl'), lr);
-    li.putInteger(lo); li.putInteger(hi);
-    o.putList(M.c('Inpt'), li);
-    la.putObject(M.c('LvlA'), o);
-    lv.putList(M.c('Adjs'), la);
-    executeAction(M.c('Lvls'), lv, DialogModes.NO);
+};
+
+// 背景をレンズでぼかしたようにする（Background Blur アクション 3 種）。size：ぼけの半径（長辺に対する割合）
+//   人物を抜いた背景を、まわりの色で埋めてから「ぼかし（レンズ）」をかける。人物の色が背景ににじまないので、輪郭に縁が出ない。
+//   足もとまで写っている写真では、立っている床はぼかさず、上へ行くほど（奥へ行くほど）強くぼかす（そうしないと人物が浮いて見える）。
+//   「ぼかし（レンズ）」はスマートフィルターにできないので、強さはアクションで選ぶ。グループの不透明度を下げると、元の線が二重に見える。
+M.backgroundBlur = function (size, label) {
+  var doc = M.doc(); if (!doc) return;
+  var units = app.preferences.rulerUnits, AREA = 'MARUMIE tmp area', g = null;
+  app.preferences.rulerUnits = Units.PIXELS;
+  try {
+    var r = M.long(doc), W = doc.width.as('px'), H = doc.height.as('px');
+    doc.selection.deselect();
+    g = M.topGroup(doc, 'MARUMIE Background Blur（' + label + '）');
+    var bg = M.stamp(doc, g, 'MARUMIE_tmp_bg');
+    var ch = M.subject(doc, bg, true);
+    if (!ch) { g.remove(); alert('「被写体を選択」で人物を選べませんでした。'); return; }
+    // 人物を抜いて、まわりの背景の色で埋める（近くは細かく、奥は大きいぼかしで）
+    doc.selection.load(ch);
+    var bottom = doc.selection.bounds[3].as('px');
+    doc.selection.expand(Math.max(1, Math.round(r * 0.002)));
+    doc.activeLayer = bg;
+    doc.selection.clear();
+    doc.selection.clear();   // 半透明のふちに残った人物の色も消す
+    doc.selection.deselect();
+    if (bg.bounds[2].as('px') <= bg.bounds[0].as('px')) { g.remove(); alert('人物と背景を分けられませんでした。人物が写っている写真で実行してください。'); return; }
+    var near = M.blurSolid(bg, r * 0.01, 'MARUMIE_tmp_near'), far = M.blurSolid(bg, Math.min(1000, r * 0.06), 'MARUMIE_tmp_far');
+    near.move(bg, ElementPlacement.PLACEAFTER);
+    far.move(near, ElementPlacement.PLACEAFTER);
+    bg = bg.merge();
+    bg = bg.merge();
+    // 足もとが写っているとき：床の所だけ、ぼけの強さを下から上へ変える（レイヤーマスクを奥行きとして使う。黒＝ぼかさない）
+    var feet = bottom < H * 0.985, span = H * 0.3;
+    doc.activeLayer = bg;
+    if (feet) {
+      M.mask('RvlA');
+      M.selectMask();
+      var y = Math.max(1, bottom - span / 2);
+      doc.selection.select([[0, y], [W, y], [W, H], [0, H]]);
+      M.fillBlack(doc);
+      M.selectMask();
+      M.blurChannel(Math.min(1000, span / 4));
+      doc.activeChannels = doc.componentChannels;
+    }
+    // 「ぼかし（レンズ）」の半径は 100 まで。足りないときは 2 回に分ける（ぼけの大きさは 2 乗の和で足される）
+    var rad = Math.max(1, r * size), n = Math.ceil(rad * rad / 10000);
+    // 光の強調とノイズは 0（強調すると白い所に虹色の縁、ノイズは暗い所にざらつきが出た）
+    for (var i = 0; i < n; i++)
+      bg.applyLensBlur(feet ? DepthMapSource.LAYERMASK : DepthMapSource.NONE, 0, false, Geometry.OCTAGON, Math.min(100, rad / Math.sqrt(n)), 60, 0, 0, 255, 0, NoiseDistribution.GAUSSIAN, true);
+    if (feet) {
+      M.selectMask();
+      var dd = new ActionDescriptor(), dr = new ActionReference();
+      dr.putEnumerated(M.c('Chnl'), M.c('Chnl'), M.c('Msk '));
+      dd.putReference(M.c('null'), dr);
+      executeAction(M.c('Dlt '), dd, DialogModes.NO);
+    }
+    bg.name = 'Blurred Background（ぼかした背景' + (feet ? '・足もとは残す' : '') + '）';
+    // 背景だけに効くマスク（髪の半透明のふちはそのまま）
+    doc.activeLayer = g;
+    doc.selection.load(doc.channels.getByName(AREA));
+    doc.selection.invert();
+    M.mask('RvlS');
+    doc.selection.deselect();
+    M.whiteBrush();
+  } catch (e) {
+    if (g) try { g.remove(); } catch (e1) {}
+    alert('MARUMIE Background Blur でエラー: ' + e + '（' + e.line + '行目）');
+  } finally {
+    try { doc.selection.deselect(); } catch (e2) {}
+    try { doc.channels.getByName(AREA).remove(); } catch (e3) {}
+    try { doc.activeChannels = doc.componentChannels; } catch (e5) {}
+    app.preferences.rulerUnits = units;
+  }
+};
+
+// 見えている絵を小さくして、画素の値を読む（色かぶりの計算用）。一時的な書類と一時ファイルは、読んだらすぐ消す。
+// 返すもの：n, rgb（書類の色空間の値）, srgb（sRGB の値）, mask（names のチャンネルごとの 0〜255）, toDoc(色)（sRGB の色を書類の色空間へ）
+// 値はどれも [R,G,B, R,G,B, ...] の並び。fn(その内容) の結果を返す
+M.withPixels = function (doc, names, fn) {
+  var tagged = doc.colorProfileType != ColorProfile.NONE, prof = tagged ? doc.colorProfileName : '', SRGB = 'sRGB IEC61966-2.1';
+  var t = doc.duplicate('MARUMIE tmp pixels', true), f = new File(Folder.temp.fsName + '/marumie_tmp_' + new Date().getTime() + '.bmp');
+  try {
+    app.activeDocument = t;
+    if (t.bitsPerChannel != BitsPerChannelType.EIGHT) t.bitsPerChannel = BitsPerChannelType.EIGHT;
+    var W = t.width.as('px'), H = t.height.as('px'), k = 80 / Math.max(W, H);   // スクリプトの計算は遅い（1 画素 0.5 ミリ秒ほど）ので、小さくしてから読む
+    if (k < 1) t.resizeImage(UnitValue(Math.max(1, Math.round(W * k)), 'px'), UnitValue(Math.max(1, Math.round(H * k)), 'px'), 72, ResampleMethod.BILINEAR);
+    t.flatten();
+    var o = { rgb: read(), mask: {} };
+    o.n = o.rgb.length / 3;
+    if (tagged && prof != SRGB) { t.convertProfile(SRGB, Intent.RELATIVECOLORIMETRIC, true, false); o.srgb = read(); }
+    else o.srgb = o.rgb;
+    for (var i = 0; i < names.length; i++) {
+      paint(0, 0, 0);
+      t.selection.load(t.channels.getByName(names[i]));
+      paint(255, 255, 255);
+      var m = read(), a = [];
+      for (var j = 0; j < m.length; j += 3) a.push(m[j]);
+      o.mask[names[i]] = a;
+    }
+    o.toDoc = function (c) {
+      if (o.srgb === o.rgb) return c;
+      try {
+        paint(c[0], c[1], c[2]);
+        t.convertProfile(prof, Intent.RELATIVECOLORIMETRIC, true, false);
+        return read().slice(0, 3);
+      } catch (e) { return null; }   // 写真に埋め込まれているだけで、この Mac に入っていないプロファイルには名前で戻せない
+    };
+    return fn(o);
+  } finally {
+    t.close(SaveOptions.DONOTSAVECHANGES);
+    app.activeDocument = doc;
+    if (f.exists) f.remove();
+  }
+  function paint(a, b, c) {
+    var s = new SolidColor(); s.rgb.red = a; s.rgb.green = b; s.rgb.blue = c;
+    if (a + b + c == 0) t.selection.selectAll();
+    if (!M.hasSelection(t)) t.selection.selectAll();
+    t.selection.fill(s);
+    t.selection.deselect();
+  }
+  function read() {
+    var op = new BMPSaveOptions();
+    op.depth = BMPDepthType.TWENTYFOUR; op.osType = OperatingSystem.WINDOWS; op.alphaChannels = false; op.rleCompression = false;
+    t.saveAs(f, op, true, Extension.LOWERCASE);
+    f.encoding = 'BINARY'; f.open('r'); var b = f.read(); f.close();
+    var u32 = function (p) { return b.charCodeAt(p) + b.charCodeAt(p + 1) * 256 + b.charCodeAt(p + 2) * 65536 + b.charCodeAt(p + 3) * 16777216; };
+    var off = u32(10), w = u32(18), h = u32(22), row = Math.floor((w * 3 + 3) / 4) * 4, out = [];
+    // 長い文字列から 1 文字ずつ取ると、そのたびに全体が写されて遅い（1 回 10 秒以上）ので、1 行ずつ切り出してから読む
+    for (var y = h - 1; y >= 0; y--) {
+      var l = b.substr(off + y * row, w * 3);
+      for (var x = 0; x < w * 3; x += 3) out.push(l.charCodeAt(x + 2), l.charCodeAt(x + 1), l.charCodeAt(x));
+    }
+    return out;
+  }
+};
+
+// 色かぶりを直す（Color Cast アクション 3 種）。
+//   area 'bg'    … 背景だけ（人物の色は変えない）。背景の中の「本来は白・グレー」の所を探して基準にする
+//   area 'subj'  … 人物だけ（背景の色は変えない）。肌の色を基準にして、自然な肌の色合いに寄せる
+//   area 'all'   … 写真全体。白・グレーの所を基準にし、見つからなければ肌を基準にする
+// 範囲を選んでから実行すると、そこを基準にする（bg・all は白かグレーのはずの所、subj は肌）。
+// 直し方は R・G・B それぞれのトーンカーブ（掛け算）で、描画モードはカラー。明るさは変わらない。
+M.colorCast = function (area) {
+  var doc = M.doc(); if (!doc) return;
+  var T = { bg: ['Background', '背景'], subj: ['Subject', '人物'], all: ['Photo', '全体'] }[area];
+  var title = 'MARUMIE Color Cast（' + T[1] + '）', units = app.preferences.rulerUnits, SUBJ = 'MARUMIE tmp area', REF = 'MARUMIE tmp ref', g = null, tmp = null;
+  app.preferences.rulerUnits = Units.PIXELS;
+  try {
+    var names = [], hasRef = M.hasSelection(doc);
+    if (hasRef) { var c0 = M.storeSelection(doc); c0.name = REF; doc.selection.deselect(); names.push(REF); }
+    if (area != 'all') {
+      var g0 = M.topGroup(doc, 'MARUMIE_tmp_group');
+      tmp = g0;
+      var ok = M.subject(doc, M.stamp(doc, g0, 'MARUMIE_tmp_subject'), true);
+      g0.remove(); tmp = null;
+      if (!ok) { alert('「被写体を選択」で人物を選べませんでした。'); return; }
+      names.push(SUBJ);
+    }
+    var gain = M.withPixels(doc, names, function (o) { return M.castGain(o, area, hasRef ? o.mask[REF] : null, area == 'all' ? null : o.mask[SUBJ]); });
+    if (!gain) {
+      alert(area == 'subj' ? '基準になる肌の色を見つけられませんでした。なげなわツールで肌（ほお・腕など）を囲んでから、もう一度実行してください。'
+        : '基準になる白・グレーを見つけられませんでした。白かグレーのはずの所をなげなわツールで囲んでから、もう一度実行してください。');
+      return;
+    }
+    g = M.topGroup(doc, title);
+    var a = M.adjustIn(doc, g, M.c('Crvs'), M.gainCurves(gain.g), 'Balance（基準：' + gain.by + '　R' + pc(gain.g[0]) + ' G' + pc(gain.g[1]) + ' B' + pc(gain.g[2]) + '）');
+    a.blendMode = BlendMode.COLORBLEND;
+    doc.activeLayer = g;
+    if (area != 'all') {
+      doc.selection.load(doc.channels.getByName(SUBJ));
+      if (area == 'bg') doc.selection.invert();
+      M.mask('RvlS');
+      doc.selection.deselect();
+    }
+    g.opacity = 85;
+  } catch (e) {
+    if (tmp) try { tmp.remove(); } catch (e0) {}
+    if (g) try { g.remove(); } catch (e1) {}
+    alert(title + ' でエラー: ' + e + '（' + e.line + '行目）');
+  } finally {
+    try { doc.selection.deselect(); } catch (e2) {}
+    try { doc.channels.getByName(SUBJ).remove(); } catch (e3) {}
+    try { doc.channels.getByName(REF).remove(); } catch (e4) {}
+    try { doc.activeChannels = doc.componentChannels; } catch (e5) {}
+    app.preferences.rulerUnits = units;
+  }
+  function pc(v) { return Math.round(v * 100); }
+};
+// 画素の値から、R・G・B に掛ける数（いちばん大きいものを 1 にそろえる）を出す。基準が見つからなければ null
+M.castGain = function (o, area, ref, subj) {
+  var res = null;
+  if (area == 'subj') res = skin();
+  else res = neutral() || (area == 'all' && !ref ? skin() : null);
+  if (!res) return null;
+  var g = res.g, hi = Math.max(g[0], g[1], g[2]);
+  // かけすぎ防止：いちばん強い所と弱い所の比を 1.7 倍までにする
+  var lo = Math.min(g[0], g[1], g[2]) / hi, pw = lo < 1 / 1.7 ? Math.log(1 / 1.7) / Math.log(lo) : 1;
+  return { g: [Math.pow(g[0] / hi, pw), Math.pow(g[1] / hi, pw), Math.pow(g[2] / hi, pw)], by: res.by };
+
+  function inside(i) { return ref ? ref[i] > 128 : (area == 'bg' ? subj[i] < 20 : (area == 'subj' ? subj[i] > 235 : true)); }
+  // 白・グレーの所を探す：グレーに近い画素ほど重くして平均し、基準を直しながら繰り返す
+  function neutral() {
+    var P = [], v = o.rgb, i;
+    for (i = 0; i < o.n; i++) {
+      var R = v[i * 3], G = v[i * 3 + 1], B = v[i * 3 + 2], mx = Math.max(R, G, B), mn = Math.min(R, G, B);
+      if (inside(i) && mn > 12 && mx < 250) P.push([R, G, B]);
+    }
+    if (P.length < (ref ? 3 : o.n * 0.02)) return null;
+    // その直し方で、ほぼ白・グレーになる明るい画素がどれだけあるか
+    settle.score = function (g) {
+      var t = 0;
+      for (var i = 0; i < P.length; i++) {
+        var x = P[i][0] * g[0], y = P[i][1] * g[1], z = P[i][2] * g[2], M1 = Math.max(x, y, z), c = (M1 - Math.min(x, y, z)) / M1;
+        t += Math.exp(-c * c / 0.0012) * Math.max(P[i][0], P[i][1], P[i][2]);
+      }
+      return t;
+    };
+    // 最初の見当（明るい画素を重く見た平均）
+    var g = [0, 0, 0], k, n;
+    for (k = 0; k < 3; k++) { var s = 0; for (i = 0; i < P.length; i++) s += Math.pow(P[i][k] / 255, 5); g[k] = 1 / Math.pow(s / P.length, 0.2); }
+    if (ref) return { g: mean(P), by: '選んだ所' };
+    g = settle(g, 0.0072);   // 彩度 0.06 で約 6 割、0.12 で約 1 割の重み
+    if (!g) return null;
+    // 直す前からちゃんと白・グレーに写っている所が十分あるなら、そちらを信じる（青空の雲などを白とみなして、色かぶりのない写真を動かさない）
+    if (settle.score([1, 1, 1]) > settle.score(g) * 0.35) g = settle([1, 1, 1], 0.0012) || g;
+    var near = settle.near;
+    if (near < P.length * 0.04) return null;
+    // 空や緑を「白」と取り違えていないか：直す量が大きすぎる（1.6 倍を超える）か、直すと肌が不自然になるなら捨てる
+    if (Math.max(g[0], g[1], g[2]) / Math.min(g[0], g[1], g[2]) > 1.6) return null;
+    if (area == 'all') {
+      var id = skinPixels();
+      if (id) {
+        var c0 = med(o.rgb, id), q = hsv(c0[0] * g[0], c0[1] * g[1], c0[2] * g[2]);
+        if (q[1] > 0.56 || (q[0] > 42 && q[0] < 350)) return null;
+      }
+    }
+    return { g: g, by: '白・グレー' };
+
+    function settle(g, wide) {
+      for (var n = 0; n < 12; n++) {
+        var sw = 0, a = [0, 0, 0], m = (g[0] + g[1] + g[2]) / 3;
+        settle.near = 0;
+        for (var i = 0; i < P.length; i++) {
+          var x = P[i][0] * g[0] / m, y = P[i][1] * g[1] / m, z = P[i][2] * g[2] / m, M1 = Math.max(x, y, z), c = (M1 - Math.min(x, y, z)) / M1;
+          if (c < 0.1) settle.near++;
+          var w = Math.exp(-c * c / wide) * M1;   // 明るい所ほど色かぶりが目につくので重く
+          sw += w;
+          a[0] += w * P[i][0] / M1; a[1] += w * P[i][1] / M1; a[2] += w * P[i][2] / M1;
+        }
+        if (!sw) return null;
+        var q = [sw / a[0], sw / a[1], sw / a[2]], d = Math.abs(q[0] / q[1] - g[0] / g[1]) + Math.abs(q[2] / q[1] - g[2] / g[1]);
+        g = q;
+        if (d < 0.0005) break;
+      }
+      return g;
+    }
+  }
+  function mean(P) {
+    var a = [0, 0, 0];
+    for (var i = 0; i < P.length; i++) for (var k = 0; k < 3; k++) a[k] += P[i][k];
+    return [P.length / a[0], P.length / a[1], P.length / a[2]];
+  }
+  // 肌：色相を自然な肌（sRGB で 21°）に、鮮やかさを行きすぎない範囲（0.24〜0.44）に寄せる
+  function skinPixels() {
+    var idx = [], i;
+    for (i = 0; i < o.n; i++) {
+      if (!inside(i)) continue;
+      var R = o.srgb[i * 3], G = o.srgb[i * 3 + 1], B = o.srgb[i * 3 + 2], h = hsv(R, G, B);
+      if (h[2] < 60 || h[2] > 252) continue;
+      if (!ref && (h[1] < 0.12 || h[1] > 0.68 || !(h[0] < 48 || h[0] > 335))) continue;
+      idx.push(i);
+    }
+    if (idx.length < (ref ? 3 : Math.max(20, o.n * 0.003))) return null;
+    return idx;
+  }
+  function skin() {
+    var idx = skinPixels();
+    if (!idx) return null;
+    var c = med(o.srgb, idx), h1 = hsv(c[0], c[1], c[2]), t = rgb(21, Math.max(0.24, Math.min(0.44, h1[1])), h1[2]);
+    // 明るさ（輝度）は変えない
+    var y0 = lum(c), y1 = lum(t);
+    t = [Math.min(255, t[0] * y0 / y1), Math.min(255, t[1] * y0 / y1), Math.min(255, t[2] * y0 / y1)];
+    var d = med(o.rgb, idx), e = o.toDoc(t) || [d[0] * t[0] / c[0], d[1] * t[1] / c[1], d[2] * t[2] / c[2]];   // 戻せないときは、変える割合だけを使う
+    return { g: [e[0] / d[0], e[1] / d[1], e[2] / d[2]], by: ref ? '選んだ肌' : '肌' };
+  }
+  function med(v, idx) {
+    var out = [];
+    for (var k = 0; k < 3; k++) { var a = []; for (var i = 0; i < idx.length; i++) a.push(v[idx[i] * 3 + k]); a.sort(function (p, q) { return p - q; }); out.push(Math.max(1, a[Math.floor(a.length / 2)])); }
+    return out;
+  }
+  function lum(c) { return 0.3 * c[0] + 0.59 * c[1] + 0.11 * c[2]; }
+  function hsv(R, G, B) {
+    var mx = Math.max(R, G, B), mn = Math.min(R, G, B), d = mx - mn, h = 0;
+    if (d) h = mx == R ? 60 * ((G - B) / d) : (mx == G ? 60 * ((B - R) / d) + 120 : 60 * ((R - G) / d) + 240);
+    return [h < 0 ? h + 360 : h, mx ? d / mx : 0, mx];
+  }
+  function rgb(h, s, v) { var lo = v * (1 - s); return [v, lo + (v - lo) * h / 60, lo]; }   // 色相 0〜60° だけ
+};
+// R・G・B ごとに直線のトーンカーブ（0 → 0、255 → 255 × 数）
+M.gainCurves = function (g) {
+  var crv = new ActionDescriptor(), lst = new ActionList(), id = ['Rd  ', 'Grn ', 'Bl  '];
+  for (var k = 0; k < 3; k++) {
+    var one = new ActionDescriptor(), r = new ActionReference(), pts = new ActionList(), xs = [[0, 0], [255, 255 * g[k]]];
+    r.putEnumerated(M.c('Chnl'), M.c('Chnl'), M.c(id[k]));
+    one.putReference(M.c('Chnl'), r);
+    for (var i = 0; i < 2; i++) { var p = new ActionDescriptor(); p.putDouble(M.c('Hrzn'), xs[i][0]); p.putDouble(M.c('Vrtc'), xs[i][1]); pts.putObject(M.c('Pnt '), p); }
+    one.putList(M.c('Crv '), pts);
+    lst.putObject(M.c('CrvA'), one);
+  }
+  crv.putList(M.c('Adjs'), lst);
+  return crv;
+};
+
+// 歯の黄ばみ・白目の充血を抑える（Teeth & Eyes アクション）。先に、口元と目をなげなわでざっくり囲んでおく（Shift で足す）。
+// 囲んだ中から「赤みが少なく、明るい所」＝歯と白目だけを自動で選ぶ。くちびる・歯ぐき・肌（赤みがある）と、黒目・まつ毛（暗い）には効かない。
+//   赤み ＝ 赤 − 緑。まわりの肌の赤みの 58% 以下なら全部効き、84% 以上なら効かない。
+//   充血の筋は肌と同じくらい赤いので、選んだ範囲を広げて縮め、白目の中の細いすき間として埋める
+M.whiten = function () {
+  var doc = M.doc(); if (!doc) return;
+  if (!M.hasSelection(doc)) { alert('歯や白目を、なげなわツールでざっくり囲んでから実行してください（目と口など何か所もあるときは Shift を押しながら足す）'); return; }
+  var units = app.preferences.rulerUnits, AREA = 'MARUMIE tmp area', RED = 'MARUMIE tmp red', LIT = 'MARUMIE tmp light', g = null;
+  app.preferences.rulerUnits = Units.PIXELS;
+  try {
+    var r = M.long(doc);
+    M.storeSelection(doc);
+    var top = pct(1, 0.95);                       // 囲んだ中の明るい所（緑）
+    doc.selection.expand(Math.max(3, Math.min(100, Math.round(r * 0.004))));
+    doc.selection.load(doc.channels.getByName(AREA), SelectionType.DIMINISH);
+    var d = Math.max(24, pct(0, 0.5) - pct(1, 0.5));   // まわりの肌の赤み
+    doc.selection.deselect();
+    // 赤みのチャンネル：(赤 + 反転した緑) ÷ 2 ＝ 127.5 + 赤み ÷ 2
+    var c1 = doc.channels[0].duplicate();
+    c1.name = RED;
+    doc.activeChannels = [doc.channels.getByName(RED)];
+    var ad = new ActionDescriptor(), ac = new ActionDescriptor(), ar = new ActionReference();
+    ar.putEnumerated(M.c('Chnl'), M.c('Chnl'), M.c('Grn '));
+    ar.putEnumerated(M.c('Lyr '), M.c('Ordn'), M.c('Mrgd'));
+    ac.putReference(M.c('T   '), ar);
+    ac.putBoolean(M.c('Invr'), true);
+    ac.putEnumerated(M.c('Clcl'), M.c('Clcn'), M.c('Add '));
+    ac.putDouble(M.c('Scl '), 2);
+    ac.putInteger(M.c('Ofst'), 0);
+    ad.putObject(M.c('With'), M.c('Clcl'), ac);
+    executeAction(M.c('AppI'), ad, DialogModes.NO);
+    M.blurChannel(Math.max(0.5, r * 0.0002));
+    M.levelsChannel(Math.round(127.5 + d * 0.29), Math.round(127.5 + d * 0.42));
+    // 明るさのチャンネル
+    doc.activeChannels = doc.componentChannels;
+    var c2 = doc.channels[1].duplicate();
+    c2.name = LIT;
+    doc.activeChannels = [doc.channels.getByName(LIT)];
+    M.blurChannel(Math.max(0.5, r * 0.0002));
+    M.levelsChannel(Math.round(top * 0.36), Math.round(top * 0.58));
+    doc.activeChannels = doc.componentChannels;
+
+    g = M.topGroup(doc, 'MARUMIE Teeth & Eyes');
+    var hs = new ActionDescriptor(), list = new ActionList(), a = new ActionDescriptor();
+    hs.putEnumerated(M.s('presetKind'), M.s('presetKindType'), M.s('presetKindCustom'));
+    hs.putBoolean(M.c('Clrz'), false);
+    a.putInteger(M.c('H   '), 0); a.putInteger(M.c('Strt'), -65); a.putInteger(M.c('Lght'), 0);
+    list.putObject(M.c('Hst2'), a);
+    hs.putList(M.c('Adjs'), list);
+    M.adjustIn(doc, g, M.c('HStr'), hs, 'Color（黄ばみ・充血を抑える）');
+    var cv = M.curvesIn(doc, g, [[0, 0], [70, 74], [150, 164], [225, 233], [255, 255]], 'Bright（少し明るく）');
+    cv.blendMode = BlendMode.LUMINOSITY;
+    // 歯と白目だけに効くマスク
+    doc.activeLayer = g;
+    doc.selection.load(doc.channels.getByName(RED));
+    doc.selection.invert();
+    doc.selection.load(doc.channels.getByName(LIT), SelectionType.INTERSECT);
+    doc.selection.load(doc.channels.getByName(AREA), SelectionType.INTERSECT);
+    if (M.hasSelection(doc)) {
+      var n = Math.max(2, Math.min(100, Math.round(r * 0.0018)));
+      doc.selection.expand(n);
+      doc.selection.contract(n);
+      doc.selection.load(doc.channels.getByName(LIT), SelectionType.INTERSECT);
+      doc.selection.load(doc.channels.getByName(AREA), SelectionType.INTERSECT);
+    }
+    if (!M.hasSelection(doc)) throw new Error('囲んだ中に、歯や白目が見つかりません');
+    doc.selection.feather(Math.max(0.5, r * 0.0003));
+    M.mask('RvlS');
+    g.opacity = 80;
+  } catch (e) {
+    if (g) try { g.remove(); } catch (e1) {}
+    alert('MARUMIE Teeth & Eyes でエラー: ' + e + '（' + e.line + '行目）');
+  } finally {
+    try { doc.selection.deselect(); } catch (e2) {}
+    try { doc.channels.getByName(AREA).remove(); } catch (e3) {}
+    try { doc.channels.getByName(RED).remove(); } catch (e4) {}
+    try { doc.channels.getByName(LIT).remove(); } catch (e5) {}
+    try { doc.activeChannels = doc.componentChannels; } catch (e6) {}
+    app.preferences.rulerUnits = units;
+  }
+  // 選択範囲の中の、チャンネル k の明るさの順位（p：0〜1）
+  function pct(k, p) {
+    var h = doc.channels[k].histogram, n = 0, s = 0, i;
+    for (i = 0; i < 256; i++) n += h[i];
+    for (i = 0; i < 256; i++) { s += h[i]; if (s >= n * p) return i; }
+    return 255;
   }
 };

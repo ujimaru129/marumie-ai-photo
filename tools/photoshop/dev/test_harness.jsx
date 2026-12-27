@@ -41,6 +41,15 @@ run('MARUMIE Eye & Detail.jsx');
 run('MARUMIE Skin Tone Match.jsx', rect);
 run('MARUMIE Skin Tone Match.jsx');            // 範囲なし → メッセージが出るはず
 run('MARUMIE Dark Patch Fix.jsx', rect);
+run('MARUMIE Shine Fix.jsx', rect);
+run('MARUMIE Teeth & Eyes.jsx', rect);
+run('MARUMIE Stray Hair.jsx');
+run('MARUMIE Background Blur Light.jsx');
+run('MARUMIE Background Blur Medium.jsx');
+run('MARUMIE Background Blur Strong.jsx');
+run('MARUMIE Color Cast Background.jsx');
+run('MARUMIE Color Cast Subject.jsx');
+run('MARUMIE Color Cast Photo.jsx');
 run('MARUMIE Fabric Smooth.jsx', rect);
 run('MARUMIE Fabric Smooth Strong.jsx', rect);
 run('MARUMIE Fabric Smooth.jsx');              // 範囲なし → メッセージが出るはず
