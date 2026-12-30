@@ -54,6 +54,7 @@ ACTIONS = [
     ('仕上げ：にじみ', 'MARUMIE Nijimi Finish.jsx'),
     ('仕上げ：ひだまり', 'MARUMIE Hidamari Finish.jsx'),
     ('仕上げ：中判の空気感', 'MARUMIE Medium Format.jsx'),
+    ('仕上げ：中判の空気感（人物）', 'MARUMIE Medium Format Portrait.jsx'),
     ('粒子：細かい', 'MARUMIE Grain Fine.jsx'),
     ('粒子：フィルム 400', 'MARUMIE Grain Film 400.jsx'),
     ('粒子：フィルム 800', 'MARUMIE Grain Film 800.jsx'),

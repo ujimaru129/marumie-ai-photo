@@ -12,6 +12,8 @@ cp "$SRC"/../../assets/luts/MARUMIE_Hidamari_33.cube "$DST"/   # Lightroom・Cam
 # 中判の空気感（Medium Format）の LUT と、Lightroom・Camera Raw のプロファイル・プリセット
 python3 "$SRC"/cube2icc.py "$SRC"/../../assets/luts/MARUMIE_Medium_Format_65.cube "$DST"/MARUMIE_Medium_Format.icc "MARUMIE Medium Format"
 cp "$SRC"/../../assets/luts/MARUMIE_Medium_Format_33.cube "$DST"/
+python3 "$SRC"/cube2icc.py "$SRC"/../../assets/luts/MARUMIE_Medium_Format_Portrait_65.cube "$DST"/MARUMIE_Medium_Format_Portrait.icc "MARUMIE Medium Format Portrait"
+cp "$SRC"/../../assets/luts/MARUMIE_Medium_Format_Portrait_33.cube "$DST"/
 cp "$SRC"/../../assets/luts/MARUMIE_Medium_Format_Profile.xmp "$HOME/Library/Application Support/Adobe/CameraRaw/Settings/MARUMIE Medium Format.xmp"
 cp "$SRC"/../../assets/luts/MARUMIE_Medium_Format_Preset.xmp "$HOME/Library/Application Support/Adobe/CameraRaw/Settings/MARUMIE Medium Format Preset.xmp"
 cp "$SRC"/../../assets/luts/MARUMIE_Medium_Format_Portrait_Profile.xmp "$HOME/Library/Application Support/Adobe/CameraRaw/Settings/MARUMIE Medium Format Portrait.xmp"

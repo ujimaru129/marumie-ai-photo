@@ -279,6 +279,58 @@ M.grain = function (label, amount, size, rough) {
   }
 };
 
+// 中判の空気感（Medium Format / Medium Format Portrait アクション）。グループの中に、Camera Raw（階調と質感）と LUT（色）を作る。
+// o = { title, group, icc, values（Camera Raw の数値のうち、標準の版と違うものだけ） }。数値は dev/make_lr_presets.py とそろえる。
+M.mediumFormat = function (o) {
+  var doc = M.doc(); if (!doc) return;
+  var icc = new File(File($.fileName).parent.fsName + '/' + o.icc);
+  if (!icc.exists) { alert(icc.name + ' が見つかりません。スクリプトと同じフォルダに置いてください'); return; }
+  var g = null, base0 = {
+    Version: '19.0', ProcessVersion: '15.4',
+    Highlights2012: '-35', Shadows2012: '+8', Whites2012: '-8', Texture: '-8', Clarity2012: '-6',
+    PostCropVignetteAmount: '-8', PostCropVignetteMidpoint: '50', PostCropVignetteFeather: '50', PostCropVignetteStyle: '1',
+    GrainAmount: '12', GrainSize: '20', GrainFrequency: '45',
+    Glow: '18', GlowRange: '50', GlowWarmth: '0', GlowSpread: '40', GlowStyle: '0'
+  };
+  try {
+    icc.encoding = 'BINARY'; icc.open('r'); var data = icc.read(); icc.close();
+    g = M.topGroup(doc, o.group);
+
+    // 階調と質感（スマートフィルター）
+    var base = M.stamp(doc, g, '階調と質感（Camera Raw）');
+    doc.activeLayer = base;
+    executeAction(M.s('newPlacedLayer'), undefined, DialogModes.NO);
+    base = doc.activeLayer;
+    base.name = '階調と質感（Camera Raw）';
+    var a = [];
+    for (var k in base0) a.push('crs:' + k + '="' + (o.values[k] === undefined ? base0[k] : o.values[k]) + '"');
+    var acr = new ActionDescriptor();
+    acr.putString(M.c('XMPp'), '<x:xmpmeta xmlns:x="adobe:ns:meta/"><rdf:RDF xmlns:rdf="http://www.w3.org/1999/02/22-rdf-syntax-ns#">' +
+      '<rdf:Description rdf:about="" xmlns:crs="http://ns.adobe.com/camera-raw-settings/1.0/" ' + a.join(' ') + '/></rdf:RDF></x:xmpmeta>');
+    executeAction(M.s('Adobe Camera Raw Filter'), acr, DialogModes.NO);
+
+    // 色（LUT）
+    var desc = new ActionDescriptor(), ref = new ActionReference(), lay = new ActionDescriptor(), cl = new ActionDescriptor();
+    ref.putClass(M.s('adjustmentLayer'));
+    desc.putReference(M.c('null'), ref);
+    cl.putEnumerated(M.s('lookupType'), M.s('colorLookupType'), M.s('deviceLinkProfile'));
+    cl.putString(M.c('Nm  '), o.title);
+    cl.putBoolean(M.c('Dthr'), true);
+    cl.putData(M.s('profile'), data);
+    lay.putObject(M.c('Type'), M.s('colorLookup'), cl);
+    desc.putObject(M.c('Usng'), M.s('adjustmentLayer'), lay);
+    executeAction(M.c('Mk  '), desc, DialogModes.NO);
+    var look = doc.activeLayer;
+    look.name = '色（LUT）';
+    if (look.parent != g) look.move(g, ElementPlacement.INSIDE);
+    look.move(base, ElementPlacement.PLACEBEFORE);
+    doc.activeLayer = g;
+  } catch (e) {
+    if (g) try { g.remove(); } catch (e1) {}
+    alert(o.title + ' でエラー: ' + e + '（' + e.line + '行目）');
+  }
+};
+
 // キャッチライト（Catchlight アクション）。瞳（黒目）を楕円選択ツールで囲んでから実行する（両目は Shift で足す）。
 // 囲んだ範囲をチャンネルに保存し、縦の帯（と、だめなら横の帯）で区切って「選択が空の所」を探し、瞳 1 つずつの位置と大きさ（直径 d）を出す。
 // （作業用パスで読む方法は、アクションから動かすと片目分しか読めず、Action Manager で読むと Photoshop が落ちたので使わない）

@@ -68,14 +68,16 @@ def grade(rgb, portrait=False):
     ta, tb = ta * smooth(-6, 6, L2), tb * smooth(-6, 6, L2)
     return np.clip(to_rgb(L2, C2 * np.cos(h2) + ta, C2 * np.sin(h2) + tb), 0, 1)
 
-def write_cube(path, n):
+def write_cube(path, n, title='MARUMIE Medium Format', grade=grade):
     x = np.linspace(0, 1, n)
     b, g, r = np.meshgrid(x, x, x, indexing='ij')                # .cube は赤がいちばん速く変わる
     out = grade(np.stack([r, g, b], -1)).reshape(-1, 3)
     with open(path, 'w') as f:
-        f.write('TITLE "MARUMIE Medium Format"\n# tools/photoshop/dev/make_medium_format_lut.py\n')
+        f.write(f'TITLE "{title}"\n# tools/photoshop/dev/make_medium_format_lut.py\n')
         f.write(f'LUT_3D_SIZE {n}\nDOMAIN_MIN 0.0 0.0 0.0\nDOMAIN_MAX 1.0 1.0 1.0\n')
         for v in out: f.write(f'{v[0]:.6f} {v[1]:.6f} {v[2]:.6f}\n')
 
 if __name__ == '__main__':
-    for n in (33, 65): write_cube(f'{sys.argv[1]}/MARUMIE_Medium_Format_{n}.cube', n)
+    for n in (33, 65):
+        write_cube(f'{sys.argv[1]}/MARUMIE_Medium_Format_{n}.cube', n)
+        write_cube(f'{sys.argv[1]}/MARUMIE_Medium_Format_Portrait_{n}.cube', n, 'MARUMIE Medium Format Portrait', grade_portrait)
