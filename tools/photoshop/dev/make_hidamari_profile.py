@@ -14,7 +14,7 @@ from make_hidamari_lut import grade
 N = 32
 ENC = "0123456789abcdefghijklmnopqrstuvwxyzABCDEFGHIJKLMNOPQRSTUVWXYZ.-:+=^!/*?`'|()[]{}@%$#"
 
-def table_bytes():
+def table_bytes(grade=grade):
     x = np.linspace(0, 1, N)
     r, g, b = np.meshgrid(x, x, x, indexing='ij')           # R が外側、B が内側
     out = np.round(grade(np.stack([r, g, b], -1)) * 65535).astype(np.int64)
@@ -36,10 +36,10 @@ def encode(raw):
 
 # Lightroom では「MARUMIE Cinema」という名前で出す（中身は Photoshop の Hidamari と同じ LUT）。
 # ID は最初の名前（MARUMIE Hidamari）から作ったものを変えない（これをかけた写真が迷子にならないように）。
-def profile_xmp(name='MARUMIE Cinema', group='MARUMIE'):
-    raw = table_bytes()
+def profile_xmp(name='MARUMIE Cinema', group='MARUMIE', grade=grade, uid_name='MARUMIE Hidamari'):
+    raw = table_bytes(grade)
     h = hashlib.md5(raw).hexdigest().upper()
-    uid = uuid.uuid5(uuid.NAMESPACE_URL, 'marumie/MARUMIE Hidamari').hex.upper()
+    uid = uuid.uuid5(uuid.NAMESPACE_URL, 'marumie/' + uid_name).hex.upper()
     alt = lambda tag, v: f'   <crs:{tag}>\n    <rdf:Alt>\n     <rdf:li xml:lang="x-default">{v}</rdf:li>\n    </rdf:Alt>\n   </crs:{tag}>\n'
     return (
         '<x:xmpmeta xmlns:x="adobe:ns:meta/" x:xmptk="Adobe XMP Core 7.0">\n'

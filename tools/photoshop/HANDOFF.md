@@ -167,6 +167,10 @@
   - Batch：合成 JPG 2 枚で Day + Soft Light + SNS → 2/2 成功（画面は出さずに関数を直接）
   - アクションとして再生（`app.doAction`）：画面の出ない 16 個すべて成功
 
+- Medium Format（2026-12-30）：ユーザーの希望「この人（GFX50S II ＋ GF55mm F1.7）の写真を分析して、APS-C でも中判らしい空気感と色味を再建したい」。写真 4 枚を Lab で測って LUT にした（参考写真はリポジトリに入れない）。Photoshop 2027 で公開テスト画像 2 枚（川と森・人物）に実行して確認。**グローのスタイル 2 は明るいふちがピンクににじむので 0 にした。** 肌が緑に寄ったので、暖色には影の緑をかけない。ユーザーの APS-C の写真・Lightroom では未確認。
+
+- Lightroom プリセットの書式の修正（2026-12-30）：`make_lr_presets.py` の `curves_xml` が閉じタグを `</crs:{tag}>` のまま書いていた（f 文字列の付け忘れ）。トーンカーブを書くプリセット 10 個（Cinema・Nijimi 2 種・Astia・Photobook 6 種）を作り直した。数値は変えていない。
+
 ### 未テスト
 - Batch の ScriptUI ダイアログの操作そのもの
 - Photoshop 2027 で、ゆがみの画面が実際に開くか（Contour / Leg Slim / Arm Slim をアクションから）

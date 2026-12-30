@@ -5,12 +5,14 @@
 #     書き方は Lightroom が保存した FT Classic Chrome.xmp と同じ（crs:CameraProfile だけ、Look なし）
 #   MARUMIE Astia Portrait … 肌を少し明るく・白く見せるポートレート用。プロファイルは富士フイルムの「Camera ASTIA/Soft」（富士フイルムの Raw 用）。
 #     参考：GFX100S・アスティアで撮った窓明かりの人物写真（ユーザーが見せたもの。リポジトリには入れない）
+#   MARUMIE Medium Format … 中判の空気感。プロファイル MARUMIE Medium Format（LUT、適用量 100）＋ 階調・質感・弱いグロー（Photoshop の Medium Format と同じ数値）
 # どのプリセットも同じ項目の組を必ず書く（ほかのプリセットの数値を初期値に戻す）。
 # こうしておくと、プリセットを切り替えても前の設定が残らない。
 # 使い方: python3 make_lr_presets.py <出力フォルダ>
 import re, sys, uuid
 sys.path.insert(0, __file__.rsplit('/', 1)[0])
 from make_hidamari_profile import profile_xmp
+from make_medium_format_lut import grade as medium_format_grade
 
 NIJIMI = {
     'Contrast2012': '+25', 'Highlights2012': '-15', 'Blacks2012': '-5', 'Vibrance': '-5',
@@ -188,11 +190,13 @@ ADOBE_COLOR = '''   <crs:Look>
 '''
 
 def hidamari_look(amount):
-    xmp, uid, h = profile_xmp()
+    return lut_look('MARUMIE Cinema', amount, *profile_xmp())
+
+def lut_look(name, amount, xmp, uid, h):
     table = re.search(r'crs:Table_%s="([^"]+)"' % h, xmp).group(1)
     return f'''   <crs:Look>
     <rdf:Description
-     crs:Name="MARUMIE Cinema"
+     crs:Name="{name}"
      crs:Amount="{amount}"
      crs:UUID="{uid}"
      crs:SupportsAmount="true"
@@ -216,12 +220,22 @@ def hidamari_look(amount):
    </crs:Look>
 '''
 
+# 中判の空気感（2026-12-30）。参考：GFX50S II ＋ GF55mm F1.7 の自然光の写真（ユーザーが見せたもの。リポジトリには入れない）。
+# 色は LUT（make_medium_format_lut.py）、ここでは階調と質感だけ：明るい所を残し、輪郭の強調を弱め、光をわずかににじませる。
+# 数値は Photoshop の MARUMIE Medium Format.jsx とそろえる。
+MEDIUM_FORMAT = dict(FULL_NEUTRAL, **NEUTRAL, **CURVE_NEUTRAL, **EXTRA_NEUTRAL, CameraProfile='Adobe Standard')
+MEDIUM_FORMAT.update({
+    'Highlights2012': '-35', 'Shadows2012': '+8', 'Whites2012': '-8', 'Texture': '-8', 'Clarity2012': '-6',
+    'PostCropVignetteAmount': '-8', 'GrainAmount': '12', 'GrainSize': '20', 'GrainFrequency': '45',
+    'Glow': '18', 'GlowRange': '50', 'GlowSpread': '40', 'GlowStyle': '0',
+})
+
 def curves_xml(curve):
     """トーンカーブ（点）。curve が None なら書かない。RGB 別のカーブはいつも直線"""
     if curve is None:
         return ''
     seq = lambda tag, pts: (f'   <crs:{tag}>\n    <rdf:Seq>\n' + ''.join(f'     <rdf:li>{x}, {y}</rdf:li>\n' for x, y in pts)
-                            + '    </rdf:Seq>\n   </crs:{tag}>\n')
+                            + f'    </rdf:Seq>\n   </crs:{tag}>\n')
     return (seq('ToneCurvePV2012', curve) + seq('ToneCurvePV2012Red', LINEAR)
             + seq('ToneCurvePV2012Green', LINEAR) + seq('ToneCurvePV2012Blue', LINEAR))
 
@@ -306,6 +320,10 @@ if __name__ == '__main__':
                uid_name='MARUMIE Nijimi Pro Neg', curve=LINEAR))
     open(f'{d}/MARUMIE Astia Portrait Preset.xmp', 'w', encoding='utf-8').write(
         preset('MARUMIE Astia Portrait', dict(ASTIA, CameraProfile='Camera ASTIA/Soft'), '', 'MARUMIE', curve=LINEAR))
+    mf = profile_xmp('MARUMIE Medium Format', grade=medium_format_grade, uid_name='MARUMIE Medium Format')
+    open(f'{d}/MARUMIE Medium Format.xmp', 'w', encoding='utf-8').write(mf[0])
+    open(f'{d}/MARUMIE Medium Format Preset.xmp', 'w', encoding='utf-8').write(
+        preset('MARUMIE Medium Format', MEDIUM_FORMAT, lut_look('MARUMIE Medium Format', '1', *mf), 'MARUMIE', curve=LINEAR))
     for name, a, s, f in GRAIN:
         open(f'{d}/{name} Preset.xmp', 'w', encoding='utf-8').write(
             preset(name, {'GrainAmount': a, 'GrainSize': s, 'GrainFrequency': f}, '', 'MARUMIE', group='MARUMIE Grain'))

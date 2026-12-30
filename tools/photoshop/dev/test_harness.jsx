@@ -50,6 +50,7 @@ run('MARUMIE Background Blur Strong.jsx');
 run('MARUMIE Color Cast Background.jsx');
 run('MARUMIE Color Cast Subject.jsx');
 run('MARUMIE Color Cast Photo.jsx');
+run('MARUMIE Medium Format.jsx');
 run('MARUMIE Fabric Smooth.jsx', rect);
 run('MARUMIE Fabric Smooth Strong.jsx', rect);
 run('MARUMIE Fabric Smooth.jsx');              // 範囲なし → メッセージが出るはず

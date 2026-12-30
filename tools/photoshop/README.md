@@ -52,6 +52,7 @@
 | 色かぶりを直す（写真全体）<br>Color Cast: Photo | 写真全体の色かぶりを、白・グレーの所を基準に直す |
 | 仕上げ：にじみ<br>Nijimi Finish | いちばん最後にかけて、全体を CineStill 800T 風の色（影に青み・光のまわりに赤いにじみ・粒子）でそろえる |
 | 仕上げ：ひだまり<br>Hidamari Finish | いちばん最後にかけて、昼の室内・夕方の窓の光に合うフィルム風の色（黒が少し浮く・影は青緑・中間は黄み・粒子）でそろえる |
+| 仕上げ：中判の空気感<br>Medium Format | いちばん最後にかけて、APS-C などの写真を中判で撮ったような階調と色に寄せる（黒が緑に少し浮く・白は飛ばさない・緑は青緑で深く・空は水色・肌の色は残す） |
 | 粒子：細かい<br>Grain: Fine | 仕上げの粒子（細かく控えめ・肌のアップ向き）。いちばん上に粒子のレイヤーを足す。Lightroom の「MARUMIE Grain 1 Fine」と同じ粒 |
 | 粒子：フィルム 400<br>Grain: Film 400 | 仕上げの粒子（ふつうのフィルムの粒）。Lightroom の「MARUMIE Grain 2 Film 400」と同じ |
 | 粒子：フィルム 800<br>Grain: Film 800 | 仕上げの粒子（はっきり見える粒・夜や室内に）。Lightroom の「MARUMIE Grain 3 Film 800」と同じ |
@@ -308,6 +309,20 @@ Cinema・Nijimi・Astia などを押した**あとに**押します（先に押�
 - 印刷するとき：紙では暗い所がつぶれて、色は画面より地味に見える。Moody と Mono Contrast は、印刷用に書き出す前に「シャドウ」を +5〜10 くらい上げるとよい。Lightroom の「ソフト校正」で、印刷所の ICC プロファイルを選んで確かめる。
 
 
+### Medium Format（中判の空気感）
+
+GFX50S II ＋ GF55mm F1.7 の自然光の写真を数値で読み取って作った仕上げ。グループ「MARUMIE Medium Format（中判の空気感）」に 2 つ作ります。
+
+- 色（LUT） … 黒を緑に少し浮かせ（6・18・11）、白は 225 前後で止める。黄緑は深い青緑へ、青空は水色へ寄せ、明るい所ほど色を抜く。肌・枯れ葉などの暖色は色相を残す。
+- 階調と質感（Camera Raw） … ハイライト −35、シャドウ +8、白レベル −8、テクスチャ −8、明瞭度 −6、周辺光量 −8、粒子 12、グロー 18。ダブルクリックで直せる。
+
+強すぎるときはグループの不透明度を下げます（人物は 60〜70% から）。
+ぼけの量は変わりません。背景をもっとぼかしたい人物写真は、先に「背景をぼかす」をかけてから実行します。
+Lightroom では、プリセット「MARUMIE Medium Format」（グループ「MARUMIE」）が同じ数値です。Raw にはこちらを使うと、明るい所の階調が残りやすくなります。
+
+撮るときの目安：GF55mm F1.7 と同じ写る範囲・ぼけは、APS-C（1.5 倍）では約 28mm F0.9 に当たる。23〜33mm の F1.4 以下を開放で使い、
+被写体に近づいて背景を遠くに置く。露出は明るい所が飛ばないように 1/3〜2/3 段暗めに。
+
 ### Palette（10 種）
 
 映画のワンシーン風の 4 色パレット（明るい色・差し色 2 つ・暗い色）の画像をもとにした色の仕上げ。いちばん最後にかける。
@@ -456,6 +471,7 @@ Body Smooth や Cellulite Smooth は細かい凹凸をならすもので、そ�
 
 ## 作り直すとき（開発用）
 
+- `dev/make_medium_format_lut.py`：Medium Format の LUT（.cube）を作る。プロファイルとプリセットは `dev/make_lr_presets.py` が書き出す。
 - `dev/make_hidamari_profile.py`：Hidamari の LUT を Lightroom / Camera Raw のプロファイル（`crs:RGBTable` 入りの .xmp）にする。
 - `dev/make_lr_presets.py`：Lightroom の現像プリセット MARUMIE Cinema（= Hidamari）/ MARUMIE Nijimi / MARUMIE Nijimi（Pro Neg）/ MARUMIE Astia Portrait と、粒子のプリセット MARUMIE Grain（5 種）、写真集用の MARUMIE Photobook（6 種）、マスクの効果プリセット MARUMIE Catchlight（2 種、.lrtemplate）を作る。
 - `cube2icc.py`：.cube を `.icc` に変換する（`python3 cube2icc.py 元.cube 出力.icc "名前"`）。

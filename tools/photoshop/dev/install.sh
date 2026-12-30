@@ -9,6 +9,11 @@ cp "$SRC"/*.jsx "$SRC"/MARUMIE_lib.jsxinc "$SRC"/README.md "$SRC"/HANDOFF.md "$D
 # Hidamari の LUT を Photoshop 用の ICC にして置く（Day / Night の ICC はインストール先に置いてあるものを使う）
 python3 "$SRC"/cube2icc.py "$SRC"/../../assets/luts/MARUMIE_Hidamari_65.cube "$DST"/MARUMIE_Hidamari.icc "MARUMIE Hidamari"
 cp "$SRC"/../../assets/luts/MARUMIE_Hidamari_33.cube "$DST"/   # Lightroom・Camera Raw のプロファイル用
+# 中判の空気感（Medium Format）の LUT と、Lightroom・Camera Raw のプロファイル・プリセット
+python3 "$SRC"/cube2icc.py "$SRC"/../../assets/luts/MARUMIE_Medium_Format_65.cube "$DST"/MARUMIE_Medium_Format.icc "MARUMIE Medium Format"
+cp "$SRC"/../../assets/luts/MARUMIE_Medium_Format_33.cube "$DST"/
+cp "$SRC"/../../assets/luts/MARUMIE_Medium_Format_Profile.xmp "$HOME/Library/Application Support/Adobe/CameraRaw/Settings/MARUMIE Medium Format.xmp"
+cp "$SRC"/../../assets/luts/MARUMIE_Medium_Format_Preset.xmp "$HOME/Library/Application Support/Adobe/CameraRaw/Settings/MARUMIE Medium Format Preset.xmp"
 # 4 色パレット 10 種の LUT（Palette アクション用の ICC と、ほかのアプリ用の .cube）
 for f in "$SRC"/../../assets/luts/MARUMIE_Palette_*_33.cube; do
   b="$(basename "$f" _33.cube)"
