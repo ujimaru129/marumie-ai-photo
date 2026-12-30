@@ -586,16 +586,24 @@ export function cleanTitle(s: string): string {
  * 文字から題字の画像を作る（字の形にぴったりの大きさ、背景は透明）。
  * capH: 字の高さ / stretchY: 縦に伸ばす割合（モード誌の細長い字）/ maxW: これより広いときは横だけ縮めて収める
  */
-export function titleImage(Sk: S, text: string, typeface: SkTypeface, o: { capH: number; maxW: number; stretchY: number; color: string }): SkImage | null {
+export function titleImage(Sk: S, text: string, typeface: SkTypeface, o: { capH: number; maxW: number; stretchY: number; color: string; tracking?: number }): SkImage | null {
   const size = 300;
   const font = Sk.Font(typeface, size);
-  const pw = Math.ceil(text.length * size * 1.3 + 80);
+  const tr = o.tracking ?? 0;
+  const pw = Math.ceil(text.length * size * (1.3 + tr) + 80);
   const ph = Math.ceil(size * 1.8);
   const s0 = surface(Sk, pw, ph);
   const paint = Sk.Paint();
   paint.setColor(Sk.Color(o.color));
   paint.setAntiAlias(true);
-  s0.getCanvas().drawText(text, 40, size * 1.3, paint, font);
+  if (tr) {
+    // 字の間を空ける（tracking は字の大きさに対する割合）: 1 字ずつ置く
+    let x = 40;
+    for (const ch of Array.from(text)) {
+      s0.getCanvas().drawText(ch, x, size * 1.3, paint, font);
+      x += font.getTextWidth(ch) + (ch === ' ' ? 0 : size * tr);
+    }
+  } else s0.getCanvas().drawText(text, 40, size * 1.3, paint, font);
   const raw = snapshot(s0);
   // 字のあるところだけを切り出す
   const px = pixels(raw);
@@ -1110,8 +1118,8 @@ function foregroundMask(Sk: S, img: SkImage, cm: ClassMap | null): SkImage | nul
 }
 
 /** 右下ではなく左下に、小さくクレジットを置く */
-function drawCredit(Sk: S, cv: SkCanvas, w: number, h: number, typeface: SkTypeface, color: string) {
-  const c = titleImage(Sk, AD_CREDIT, typeface, { capH: h * 0.014, maxW: w * 0.5, stretchY: 1, color });
+function drawCredit(Sk: S, cv: SkCanvas, w: number, h: number, typeface: SkTypeface, color: string, small = false) {
+  const c = titleImage(Sk, AD_CREDIT, typeface, small ? { capH: h * 0.009, maxW: w * 0.5, stretchY: 1, color, tracking: 0.25 } : { capH: h * 0.014, maxW: w * 0.5, stretchY: 1, color });
   if (c) cv.drawImageRectOptions(c, Sk.XYWHRect(0, 0, c.width(), c.height()), Sk.XYWHRect(w * 0.045, h * 0.955 - c.height(), c.width(), c.height()), FILTER_LINEAR, MIPMAP_NONE, null);
 }
 
@@ -1152,18 +1160,19 @@ export function adBurstCompose(Sk: S, img: SkImage, title: string, typeface: SkT
   return snapshot(s);
 }
 
-/** 花のキューブ: 白い文字を 1 行で上の空いたところ（上から 8%）に置く。うすい影をつけて背景から浮かせる */
+/** 花のキューブ: 字の間を広く空けた小さめの文字を 1 行で、上の空いたところ（上から 9%）に置く。うすい影をつけて背景から浮かせる */
 export function adCapsuleCompose(Sk: S, img: SkImage, title: string, typeface: SkTypeface, creditFace: SkTypeface, color = '#FFFFFF'): SkImage {
   const w = img.width();
   const h = img.height();
   const s = surface(Sk, w, h);
   const cv = s.getCanvas();
   cv.drawImage(img, 0, 0);
-  const g = glyphs(Sk, title, typeface, color);
+  const g = titleImage(Sk, title, typeface, { capH: 300, maxW: 1e6, stretchY: 1, color, tracking: needsJpFont(title) ? 0.35 : 0.3 });
   if (g) {
-    const lh = Math.min((w * 0.88 * g.height()) / g.width(), h * 0.075);
+    // 字の高さは写真の 2.6% まで（長いコピーは横幅 80% に収まるよう小さくする）
+    const lh = Math.min((w * 0.8 * g.height()) / g.width(), h * 0.026);
     const lw = (lh * g.width()) / g.height();
-    const r = Sk.XYWHRect((w - lw) / 2, h * 0.08, lw, lh);
+    const r = Sk.XYWHRect((w - lw) / 2, h * 0.09, lw, lh);
     const shadow = Sk.Paint();
     shadow.setImageFilter(Sk.ImageFilter.MakeBlur(lh * 0.12, lh * 0.12, TILE_CLAMP, null));
     shadow.setColorFilter(Sk.ColorFilter.MakeMatrix([0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0.35, 0]));
@@ -1174,6 +1183,6 @@ export function adCapsuleCompose(Sk: S, img: SkImage, title: string, typeface: S
     p.setAlphaf(0.95);
     cv.drawImageRectOptions(g, Sk.XYWHRect(0, 0, g.width(), g.height()), r, FILTER_LINEAR, MIPMAP_NONE, p);
   }
-  drawCredit(Sk, cv, w, h, creditFace, color === '#111111' ? '#ffffff' : color);
+  drawCredit(Sk, cv, w, h, creditFace, color === '#111111' ? '#ffffff' : color, true);
   return snapshot(s);
 }
