@@ -172,7 +172,7 @@
 
 - Lightroom プリセットの書式の修正（2026-12-30）：`make_lr_presets.py` の `curves_xml` が閉じタグを `</crs:{tag}>` のまま書いていた（f 文字列の付け忘れ）。トーンカーブを書くプリセット 10 個（Cinema・Nijimi 2 種・Astia・Photobook 6 種）を作り直した。数値は変えていない。
 
-- Cinema Portrait（2026-12-30、Lightroom のみ）：ユーザーの希望「この設定をプリセットにして」。値はカタログの Adobe_imageDevelopSettings から読んだ（カタログは写しを読むだけ）。元のマスクは「人物 1」（MaskSubCategoryID 20036、組み合わせの意味は未確認）で、プリセットでは Adobe の Adaptive と同じ書き方で顔の肌（2）と体の肌（4）にした。Lightroom での動作は未確認。
+- Cinema Portrait（2026-12-30、Lightroom のみ）：ユーザーの希望「この設定をプリセットにして」。値はカタログの Adobe_imageDevelopSettings から読んだ（カタログは写しを読むだけ）。元のマスクは「人物 1」（MaskSubCategoryID 20036、組み合わせの意味は未確認）で、プリセットでは Adobe の Adaptive と同じ書き方で顔の肌（2）と体の肌（4）にした。ユーザーが 2 枚に適用し、マスクが写真ごとに検出されていることをカタログで確認済み。強め（Cinema Portrait Strong、Cinema 200）も追加。強めの補正値（黒 0、コントラスト 0、色かぶり +11）の見え方は未確認。
 
 ### 未テスト
 - Batch の ScriptUI ダイアログの操作そのもの

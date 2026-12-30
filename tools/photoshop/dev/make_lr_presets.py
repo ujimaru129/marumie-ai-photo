@@ -244,7 +244,10 @@ CINEMA_PORTRAIT.update({
     'Exposure2012': '+0.20', 'Contrast2012': '-10', 'Highlights2012': '-25', 'Shadows2012': '-10', 'Whites2012': '0', 'Blacks2012': '+10',
     'ColorGradeShadowLum': '+8', 'GrainAmount': '20', 'GrainSize': '35', 'GrainFrequency': '60',
 })
+# 強め（Cinema 200）。200 の画面の設定に、黒を締める・コントラストを戻す・肌の黄緑を抑える補正を足したもの
+CINEMA_PORTRAIT_STRONG = dict(CINEMA_PORTRAIT, Saturation='-5', Blacks2012='0', Contrast2012='0')
 CINEMA_PORTRAIT_SKIN = {'LocalTemperature': '0.056058', 'LocalTint': '0.060718', 'LocalSaturation': '0.077645', 'LocalTexture': '0.081414'}
+CINEMA_PORTRAIT_STRONG_SKIN = dict(CINEMA_PORTRAIT_SKIN, LocalTint='0.11')
 # 並び：元の色相・彩度・輝度、色相・彩度・輝度の変化、範囲、色相の範囲 4 つ、彩度の範囲 4 つ、輝度の範囲 4 つ
 CINEMA_PORTRAIT_POINT = [5.62223, 0.451157, 0.283033, 0, -0.1, 0, 0.5, 0, 0.33, 0.67, 1, 0, 0.27, 0.63, 1, 0, 0.39, 0.75, 1]
 
@@ -380,6 +383,9 @@ if __name__ == '__main__':
     open(f'{d}/MARUMIE Cinema Portrait Preset.xmp', 'w', encoding='utf-8').write(
         preset('MARUMIE Cinema Portrait', CINEMA_PORTRAIT, hidamari_look('1.2'), 'MARUMIE', curve=LINEAR,
                extra=point_color_xml(CINEMA_PORTRAIT_POINT) + skin_mask_xml('MARUMIE Cinema Portrait', CINEMA_PORTRAIT_SKIN)))
+    open(f'{d}/MARUMIE Cinema Portrait Strong Preset.xmp', 'w', encoding='utf-8').write(
+        preset('MARUMIE Cinema Portrait Strong', CINEMA_PORTRAIT_STRONG, hidamari_look('2'), 'MARUMIE', curve=LINEAR,
+               extra=point_color_xml(CINEMA_PORTRAIT_POINT) + skin_mask_xml('MARUMIE Cinema Portrait Strong', CINEMA_PORTRAIT_STRONG_SKIN)))
     open(f'{d}/MARUMIE Nijimi Preset.xmp', 'w', encoding='utf-8').write(
         preset('MARUMIE Nijimi', NIJIMI, ADOBE_COLOR, 'Nijimi by stilllife / MARUMIE', curve=LINEAR))
     open(f'{d}/MARUMIE Nijimi Pro Neg Preset.xmp', 'w', encoding='utf-8').write(
