@@ -236,6 +236,64 @@ MEDIUM_FORMAT_PORTRAIT = dict(MEDIUM_FORMAT, **{
     'PostCropVignetteAmount': '-5', 'GrainAmount': '8', 'Glow': '10',
 })
 
+# Cinema の人物用（2026-12-30）。ユーザーが Lightroom で仕上げた 1 枚の設定を、カタログから読み取った値のまま。
+# 背景は冷たく、肌には血色を残す：Cinema 120 ＋ 肌（顔・体）のマスク ＋ ポイントカラー ＋ 粒子。露光量と色温度も書く。
+CINEMA_PORTRAIT = dict(FULL_NEUTRAL, **NEUTRAL, **CURVE_NEUTRAL, **EXTRA_NEUTRAL)
+CINEMA_PORTRAIT.update({
+    'WhiteBalance': 'Custom', 'IncrementalTemperature': '+1', 'IncrementalTint': '0',
+    'Exposure2012': '+0.20', 'Contrast2012': '-10', 'Highlights2012': '-25', 'Shadows2012': '-10', 'Whites2012': '0', 'Blacks2012': '+10',
+    'ColorGradeShadowLum': '+8', 'GrainAmount': '20', 'GrainSize': '35', 'GrainFrequency': '60',
+})
+CINEMA_PORTRAIT_SKIN = {'LocalTemperature': '0.056058', 'LocalTint': '0.060718', 'LocalSaturation': '0.077645', 'LocalTexture': '0.081414'}
+# 並び：元の色相・彩度・輝度、色相・彩度・輝度の変化、範囲、色相の範囲 4 つ、彩度の範囲 4 つ、輝度の範囲 4 つ
+CINEMA_PORTRAIT_POINT = [5.62223, 0.451157, 0.283033, 0, -0.1, 0, 0.5, 0, 0.33, 0.67, 1, 0, 0.27, 0.63, 1, 0, 0.39, 0.75, 1]
+
+def point_color_xml(values):
+    return ('   <crs:PointColors>\n    <rdf:Seq>\n     <rdf:li>' + ', '.join('%.6f' % v for v in values)
+            + '</rdf:li>\n    </rdf:Seq>\n   </crs:PointColors>\n')
+
+LOCAL_XMP = ('Exposure', 'Hue', 'Saturation', 'Contrast', 'Clarity', 'Sharpness', 'Brightness', 'ToningHue', 'ToningSaturation',
+             'Exposure2012', 'Contrast2012', 'Highlights2012', 'Shadows2012', 'Whites2012', 'Blacks2012', 'Clarity2012', 'Dehaze',
+             'LuminanceNoise', 'Moire', 'Defringe', 'Temperature', 'Tint', 'Texture')
+
+def skin_mask_xml(name, values):
+    """人物の「顔の肌」（2）と「体の肌」（4）のマスク。書き方は Adobe の Adaptive - Portrait のプリセットと同じ（写真ごとに検出し直される）"""
+    sid = lambda k: uuid.uuid5(uuid.NAMESPACE_URL, f'marumie/mask/{name}/{k}').hex.upper()
+    local = ''.join(f'       crs:Local{k}="{values.get("Local" + k, "0")}"\n' for k in LOCAL_XMP)
+    masks = ''.join(f'''        <rdf:li
+         crs:What="Mask/Image"
+         crs:MaskActive="true"
+         crs:MaskName="{label}"
+         crs:MaskBlendMode="0"
+         crs:MaskInverted="false"
+         crs:MaskSyncID="{sid(cat)}"
+         crs:MaskValue="1"
+         crs:MaskVersion="1"
+         crs:MaskSubType="3"
+         crs:MaskSubCategoryID="{cat}"
+         crs:ReferencePoint="0.500000 0.500000"
+         crs:ErrorReason="0"/>
+''' for cat, label in ((2, '顔の肌'), (4, '体の肌')))
+    return f'''   <crs:MaskGroupBasedCorrections>
+    <rdf:Seq>
+     <rdf:li>
+      <rdf:Description
+       crs:What="Correction"
+       crs:CorrectionAmount="1"
+       crs:CorrectionActive="true"
+       crs:CorrectionName="肌（血色）"
+       crs:CorrectionSyncID="{sid('group')}"
+{local.rstrip()}>
+      <crs:CorrectionMasks>
+       <rdf:Seq>
+{masks}       </rdf:Seq>
+      </crs:CorrectionMasks>
+      </rdf:Description>
+     </rdf:li>
+    </rdf:Seq>
+   </crs:MaskGroupBasedCorrections>
+'''
+
 def curves_xml(curve):
     """トーンカーブ（点）。curve が None なら書かない。RGB 別のカーブはいつも直線"""
     if curve is None:
@@ -245,7 +303,7 @@ def curves_xml(curve):
     return (seq('ToneCurvePV2012', curve) + seq('ToneCurvePV2012Red', LINEAR)
             + seq('ToneCurvePV2012Green', LINEAR) + seq('ToneCurvePV2012Blue', LINEAR))
 
-def preset(name, values, look, copyright, uid_name=None, group='MARUMIE', curve=None):
+def preset(name, values, look, copyright, uid_name=None, group='MARUMIE', curve=None, extra=''):
     uid = uuid.uuid5(uuid.NAMESPACE_URL, 'marumie/preset/' + (uid_name or name)).hex.upper()
     alt = lambda tag, v: f'   <crs:{tag}>\n    <rdf:Alt>\n     <rdf:li xml:lang="x-default">{v}</rdf:li>\n    </rdf:Alt>\n   </crs:{tag}>\n'
     attrs = ''.join(f'   crs:{k}="{v}"\n' for k, v in values.items())
@@ -275,7 +333,7 @@ def preset(name, values, look, copyright, uid_name=None, group='MARUMIE', curve=
             + attrs +
             '   crs:HasSettings="True">\n'
             + alt('Name', name) + alt('ShortName', '') + alt('SortName', '') + alt('Group', group) + alt('Description', '')
-            + look + curves_xml(curve) +
+            + look + curves_xml(curve) + extra +
             '  </rdf:Description>\n'
             ' </rdf:RDF>\n'
             '</x:xmpmeta>\n')
@@ -319,6 +377,9 @@ if __name__ == '__main__':
     # ID は最初の名前（MARUMIE Hidamari）のまま
     open(f'{d}/MARUMIE Cinema Preset.xmp', 'w', encoding='utf-8').write(
         preset('MARUMIE Cinema', HIDAMARI, hidamari_look('0.5'), 'MARUMIE', uid_name='MARUMIE Hidamari', curve=LINEAR))
+    open(f'{d}/MARUMIE Cinema Portrait Preset.xmp', 'w', encoding='utf-8').write(
+        preset('MARUMIE Cinema Portrait', CINEMA_PORTRAIT, hidamari_look('1.2'), 'MARUMIE', curve=LINEAR,
+               extra=point_color_xml(CINEMA_PORTRAIT_POINT) + skin_mask_xml('MARUMIE Cinema Portrait', CINEMA_PORTRAIT_SKIN)))
     open(f'{d}/MARUMIE Nijimi Preset.xmp', 'w', encoding='utf-8').write(
         preset('MARUMIE Nijimi', NIJIMI, ADOBE_COLOR, 'Nijimi by stilllife / MARUMIE', curve=LINEAR))
     open(f'{d}/MARUMIE Nijimi Pro Neg Preset.xmp', 'w', encoding='utf-8').write(
