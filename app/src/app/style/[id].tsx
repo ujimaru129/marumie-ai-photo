@@ -10,7 +10,7 @@ import { Ambient } from '@/components/ambient';
 import { Glass } from '@/components/glass';
 import { Button, Caption, Check, depth, Lift, Pill, RoundAction } from '@/components/ui';
 import { C, f, fl } from '@/constants/theme';
-import { cleanTitle, TITLE_MAX } from '@/finish/core';
+import { AD_DEFAULT, AD_TITLE_MAX, cleanAdTitle, cleanTitle, TITLE_MAX } from '@/finish/core';
 import { API_URL } from '@/lib/api';
 import { lang, t } from '@/lib/i18n';
 import { setState, useStore } from '@/lib/store';
@@ -96,6 +96,29 @@ export default function StyleScreen() {
               />
               <Text style={[f(500), { fontSize: 11, color: C.sub, marginTop: 8 }]}>
                 {cleanTitle(options.title ?? '') ? `${t.titlePreview} ${cleanTitle(options.title ?? '')}` : t.titleNote}
+              </Text>
+            </View>
+          )}
+
+          {/* 広告ビジュアルはコピーを自分で入れられる。日本語も使える */}
+          {(style.post === 'adBurst' || style.post === 'adCapsule') && (
+            <View style={{ paddingHorizontal: 24, marginTop: 24 }}>
+              <Caption>{t.adTitleLabel}</Caption>
+              <TextInput
+                value={options.title ?? ''}
+                onChangeText={(v) => setOptions({ ...options, title: v })}
+                autoComplete="off"
+                spellCheck={false}
+                placeholder={AD_DEFAULT[style.post]}
+                placeholderTextColor={C.faint}
+                maxLength={AD_TITLE_MAX + 8}
+                autoCorrect={false}
+                returnKeyType="done"
+                style={[fl(700), s.titleInput]}
+              />
+              <Text style={[f(500), { fontSize: 11, color: C.sub, marginTop: 8 }]}>
+                {cleanAdTitle(options.title ?? '') ? `${t.adTitlePreview} ${cleanAdTitle(options.title ?? '')}` : t.adTitleNote}
+                {style.post === 'adBurst' ? `\n${t.adTitleSplit}` : ''}
               </Text>
             </View>
           )}

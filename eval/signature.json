@@ -108,6 +108,14 @@
       "lut": "matte",
       "grain": 0.35,
       "soften": 1
+    },
+    "ad_burst": {
+      "lut": null,
+      "grain": 0.2
+    },
+    "ad_capsule": {
+      "lut": null,
+      "grain": 0.3
     }
   }
 }

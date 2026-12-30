@@ -18,7 +18,7 @@ export type Style = {
   name: Label;
   desc: Label | null;
   sample: string;
-  post: 'cover' | 'booth' | 'masthead' | 'plate' | 'closeup' | null;
+  post: 'cover' | 'booth' | 'masthead' | 'plate' | 'closeup' | 'adBurst' | 'adCapsule' | null;
   mirror: boolean;
   season: string | null;
   finish?: Finish;

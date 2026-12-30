@@ -5,7 +5,7 @@ import { Asset } from 'expo-asset';
 import type { Style } from '@/lib/api';
 import { storeResult } from '@/lib/files';
 
-import { applyLook, RETOUCH, retouch, boothLogo, cleanTitle, coverCompose, coverCrop, coverVariant, crop, FORMAT_JPEG, closeupCompose, mastheadCompose, modeTitle, plateCompose, soften, softLight, y2kTitleLayer } from './core';
+import { AD_DEFAULT, adBurstCompose, adCapsuleCompose, cleanAdTitle, needsJpFont, applyLook, RETOUCH, retouch, boothLogo, cleanTitle, coverCompose, coverCrop, coverVariant, crop, FORMAT_JPEG, closeupCompose, mastheadCompose, modeTitle, plateCompose, soften, softLight, y2kTitleLayer } from './core';
 import { finishOf } from './settings';
 import { segment } from './segment';
 
@@ -40,6 +40,8 @@ async function loadUri(uri: string): Promise<SkImage> {
 const FONT_FILES = {
   mode: require('@/assets/fonts/BodoniModa-700Bold.ttf'),
   y2k: require('@/assets/fonts/Inter-800ExtraBold.ttf'),
+  inter700: require('@/assets/fonts/Inter-700Bold.ttf'),
+  jp800: require('@/assets/fonts/NotoSansJP-800ExtraBold.ttf'),
 };
 const faces = new Map<number, Promise<SkTypeface>>();
 function typeface(mod: number): Promise<SkTypeface> {
@@ -122,6 +124,17 @@ export async function finishPhoto(uri: string, style: Style, options: Record<str
     const title = customTitle(options);
     const mast = title ? y2kTitleLayer(Skia, title, await typeface(FONT_FILES.y2k)) : null;
     img = closeupCompose(Skia, img, await asset(ASSETS.y2kCover), cm, mast ?? (await asset(ASSETS.y2kMasthead)));
+  } else if (style.post === 'adBurst' || style.post === 'adCapsule') {
+    // 広告ビジュアル: 自分で入れたコピー（空欄なら決まったコピー）を置く。日本語を含むときは日本語の字体
+    const title = cleanAdTitle(options.title ?? '') || AD_DEFAULT[style.post];
+    const face = await typeface(needsJpFont(title) ? FONT_FILES.jp800 : FONT_FILES.y2k);
+    const credit = await typeface(FONT_FILES.inter700);
+    if (style.post === 'adBurst') {
+      const cm = await segment(img, 'contain').catch(() => null);
+      img = adBurstCompose(Skia, img, title, face, credit, cm);
+    } else {
+      img = adCapsuleCompose(Skia, img, title, face, credit);
+    }
   }
   return storeResult(img.encodeToBytes(FORMAT_JPEG, 95), `${name}.jpg`);
 }

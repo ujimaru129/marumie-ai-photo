@@ -3,7 +3,7 @@
 //   1. LUT（MARUMIE の Day / Night、33³）を強さを決めてかける＋グレイン
 //   2. セルフ写真館: 枠の下の余白を枠の色で塗り、「MARUMIE PHOTO」を置く
 //   3. 雑誌の表紙: 人物の大きさをそろえて切り出し、題字を人物の後ろに置く
-import type { SkImage, SkTypeface, Skia as SkiaApi } from '@shopify/react-native-skia';
+import type { SkCanvas, SkImage, SkTypeface, Skia as SkiaApi } from '@shopify/react-native-skia';
 
 type S = typeof SkiaApi;
 
@@ -1014,5 +1014,150 @@ export function retouch(Sk: S, img: SkImage, cm: ClassMap | null, o: Retouch = R
   const paint = Sk.Paint();
   paint.setShader(shader);
   s.getCanvas().drawRect(Sk.XYWHRect(0, 0, w, h), paint);
+  return snapshot(s);
+}
+
+// ───────────────────────────────────────────────────────────────────────────
+// 広告ビジュアル（自分で入れるコピー）
+//   adBurst  : カラースプラッシュ。巨大な文字を人物と絵の具の「後ろ」に置く（背景の無地の色との違いで、絵の具も前に出す）
+//   adCapsule: 雨の街の花のキューブ。白い文字を上の空いたところに置く
+//   AI には文字を書かせず、ここで置く。日本語も使える（字体は呼び出し側で選ぶ）
+
+export const AD_TITLE_MAX = 24;
+export const AD_DEFAULT = { adBurst: 'COLOR BURST', adCapsule: 'SOFT SHELTER' } as const;
+export const AD_CREDIT = 'MARUMIE AI PHOTO';
+const AD_BURST_COLOR = '#C400A0';
+
+/** 広告のコピー: 改行などは空白に、空白は 1 つに、最大 24 文字。英字は大文字に */
+export function cleanAdTitle(s: string): string {
+  return s.replace(/[\u0000-\u001f\u007f]/g, ' ').replace(/\s+/g, ' ').trim().toUpperCase().slice(0, AD_TITLE_MAX);
+}
+
+/** 日本語など、英数字の字体にない文字を含むか */
+export function needsJpFont(s: string): boolean {
+  return /[^\u0020-\u007e]/.test(s);
+}
+
+/** 文字を、字の形にぴったりの画像にする（縦横比はそのまま） */
+function glyphs(Sk: S, text: string, typeface: SkTypeface, color: string): SkImage | null {
+  return titleImage(Sk, text, typeface, { capH: 300, maxW: 1e6, stretchY: 1, color });
+}
+
+/** カラースプラッシュの行分け: 空白で区切って最大 3 行。空白のない長い日本語は 2 行に分ける */
+export function burstLines(title: string): string[] {
+  let words = title.split(' ').filter(Boolean);
+  if (words.length === 1 && needsJpFont(words[0]) && words[0].length > 5) {
+    const t = words[0];
+    const k = Math.ceil(t.length / 2);
+    words = [t.slice(0, k), t.slice(k)];
+  }
+  if (words.length > 3) words = [words[0], words[1], words.slice(2).join(' ')];
+  return words;
+}
+
+/** 無地の背景（四隅の色）との違いから、前にあるもの（人物・絵の具）の不透明度を作る。人物の分類があれば足す */
+function foregroundMask(Sk: S, img: SkImage, cm: ClassMap | null): SkImage | null {
+  const w = img.width();
+  const h = img.height();
+  const px = pixels(img);
+  // 背景の色: 四隅（各 4%）の平均を出し、その中央値（隅に絵の具が飛んでいても外れにくい）
+  const p = Math.max(6, Math.floor(Math.min(w, h) * 0.04));
+  const corners: number[][] = [];
+  for (const [cx, cy] of [[0, 0], [w - p, 0], [0, h - p], [w - p, h - p]]) {
+    const sum = [0, 0, 0];
+    for (let y = cy; y < cy + p; y++) for (let x = cx; x < cx + p; x++) {
+      const i = (y * w + x) * 4;
+      sum[0] += px[i]; sum[1] += px[i + 1]; sum[2] += px[i + 2];
+    }
+    corners.push(sum.map((v) => v / (p * p)));
+  }
+  const bg = [0, 1, 2].map((c) => {
+    const v = corners.map((k) => k[c]).sort((a, b) => a - b);
+    return (v[1] + v[2]) / 2;
+  });
+  const m = cm ? mapper(cm, w, h) : null;
+  const out = new Uint8Array(w * h * 4);
+  for (let y = 0; y < h; y++) {
+    const v = m ? Math.floor(y * m.scale + m.dy) : -1;
+    for (let x = 0; x < w; x++) {
+      const i = (y * w + x) * 4;
+      const d = Math.max(Math.abs(px[i] - bg[0]), Math.abs(px[i + 1] - bg[1]), Math.abs(px[i + 2] - bg[2]));
+      let a = Math.min(Math.max((d - 22) / 30, 0), 1);
+      if (cm && m && a < 1) {
+        const u = Math.floor(x * m.scale + m.dx);
+        if (u >= 0 && v >= 0 && u < cm.size && v < cm.size && cm.classMap[v * cm.size + u] > 0) a = 1;
+      }
+      out[i + 3] = Math.round(a * 255);
+    }
+  }
+  return Sk.Image.MakeImage({ width: w, height: h, colorType: COLOR_RGBA8888, alphaType: ALPHA_UNPREMUL }, Sk.Data.fromBytes(out), w * 4);
+}
+
+/** 右下ではなく左下に、小さくクレジットを置く */
+function drawCredit(Sk: S, cv: SkCanvas, w: number, h: number, typeface: SkTypeface, color: string) {
+  const c = titleImage(Sk, AD_CREDIT, typeface, { capH: h * 0.014, maxW: w * 0.5, stretchY: 1, color });
+  if (c) cv.drawImageRectOptions(c, Sk.XYWHRect(0, 0, c.width(), c.height()), Sk.XYWHRect(w * 0.045, h * 0.955 - c.height(), c.width(), c.height()), FILTER_LINEAR, MIPMAP_NONE, null);
+}
+
+/**
+ * カラースプラッシュ: 行ごとに横幅いっぱい（94%）の巨大な文字を上から積み、人物と絵の具をその前に重ねる。
+ * 文字の合計の高さは写真の 62% まで（はみ出すときは全行を同じ割合で縮める）
+ */
+export function adBurstCompose(Sk: S, img: SkImage, title: string, typeface: SkTypeface, creditFace: SkTypeface, cm: ClassMap | null): SkImage {
+  const w = img.width();
+  const h = img.height();
+  const lines = burstLines(title).map((t) => glyphs(Sk, t, typeface, AD_BURST_COLOR)).filter((g): g is SkImage => !!g);
+  const s = surface(Sk, w, h);
+  const cv = s.getCanvas();
+  cv.drawImage(img, 0, 0);
+  const maxW = w * 0.94;
+  const gap = 0.07;
+  let sizes = lines.map((g) => ({ g, lh: Math.min((maxW * g.height()) / g.width(), h * 0.2) }));
+  const total = sizes.reduce((a, b) => a + b.lh, 0) * (1 + gap) - (sizes.length ? sizes[sizes.length - 1].lh * gap : 0);
+  const k = total > h * 0.62 ? (h * 0.62) / total : 1;
+  sizes = sizes.map((z) => ({ g: z.g, lh: z.lh * k }));
+  let y = h * 0.03;
+  for (const { g, lh } of sizes) {
+    const lw = (lh * g.width()) / g.height();
+    cv.drawImageRectOptions(g, Sk.XYWHRect(0, 0, g.width(), g.height()), Sk.XYWHRect((w - lw) / 2, y, lw, lh), FILTER_LINEAR, MIPMAP_NONE, null);
+    y += lh * (1 + gap);
+  }
+  const fg = foregroundMask(Sk, img, cm);
+  if (fg) {
+    cv.saveLayer();
+    cv.drawImage(img, 0, 0);
+    const p = Sk.Paint();
+    p.setBlendMode(BLEND_DST_IN);
+    p.setImageFilter(Sk.ImageFilter.MakeBlur(1, 1, TILE_CLAMP, null));
+    cv.drawImage(fg, 0, 0, p);
+    cv.restore();
+  }
+  drawCredit(Sk, cv, w, h, creditFace, AD_BURST_COLOR);
+  return snapshot(s);
+}
+
+/** 花のキューブ: 白い文字を 1 行で上の空いたところ（上から 8%）に置く。うすい影をつけて背景から浮かせる */
+export function adCapsuleCompose(Sk: S, img: SkImage, title: string, typeface: SkTypeface, creditFace: SkTypeface): SkImage {
+  const w = img.width();
+  const h = img.height();
+  const s = surface(Sk, w, h);
+  const cv = s.getCanvas();
+  cv.drawImage(img, 0, 0);
+  const g = glyphs(Sk, title, typeface, '#ffffff');
+  if (g) {
+    const lh = Math.min((w * 0.88 * g.height()) / g.width(), h * 0.075);
+    const lw = (lh * g.width()) / g.height();
+    const r = Sk.XYWHRect((w - lw) / 2, h * 0.08, lw, lh);
+    const shadow = Sk.Paint();
+    shadow.setImageFilter(Sk.ImageFilter.MakeBlur(lh * 0.12, lh * 0.12, TILE_CLAMP, null));
+    shadow.setColorFilter(Sk.ColorFilter.MakeMatrix([0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0.35, 0]));
+    cv.saveLayer(shadow);
+    cv.drawImageRectOptions(g, Sk.XYWHRect(0, 0, g.width(), g.height()), r, FILTER_LINEAR, MIPMAP_NONE, null);
+    cv.restore();
+    const p = Sk.Paint();
+    p.setAlphaf(0.95);
+    cv.drawImageRectOptions(g, Sk.XYWHRect(0, 0, g.width(), g.height()), r, FILTER_LINEAR, MIPMAP_NONE, p);
+  }
+  drawCredit(Sk, cv, w, h, creditFace, '#ffffff');
   return snapshot(s);
 }
