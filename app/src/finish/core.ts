@@ -1024,13 +1024,29 @@ export function retouch(Sk: S, img: SkImage, cm: ClassMap | null, o: Retouch = R
 //   AI には文字を書かせず、ここで置く。日本語も使える（字体は呼び出し側で選ぶ）
 
 export const AD_TITLE_MAX = 24;
-export const AD_DEFAULT = { adBurst: 'COLOR BURST', adCapsule: 'SOFT SHELTER' } as const;
+export const AD_DEFAULT = { adBurst: 'COLOR BURST', adCapsule: 'Soft Shelter' } as const;
 export const AD_CREDIT = 'MARUMIE AI PHOTO';
-const AD_BURST_COLOR = '#C400A0';
 
-/** 広告のコピー: 改行などは空白に、空白は 1 つに、最大 24 文字。英字は大文字に */
+/** コピーの字体: ゴシック / セリフ（明朝。Times のような字）/ モード（Bodoni。英数字のみ、日本語はセリフで書く） */
+export const AD_FONTS = ['gothic', 'serif', 'mode'] as const;
+export type AdFont = (typeof AD_FONTS)[number];
+export const AD_FONT_DEFAULT = { adBurst: 'gothic', adCapsule: 'serif' } as const;
+/** コピーの色。はじめの色が標準 */
+export const AD_COLORS = {
+  adBurst: { magenta: '#C400A0', black: '#111111', white: '#FFFFFF', red: '#E0201B', blue: '#1F3FD0', yellow: '#F5C400' },
+  adCapsule: { white: '#FFFFFF', pink: '#F7C6D4', black: '#111111' },
+} as const;
+export function adColor(post: 'adBurst' | 'adCapsule', key: string | undefined): string {
+  const c = AD_COLORS[post] as Record<string, string>;
+  return (key && c[key]) || Object.values(c)[0];
+}
+export function adFont(post: 'adBurst' | 'adCapsule', key: string | undefined): AdFont {
+  return (AD_FONTS as readonly string[]).includes(key ?? '') ? (key as AdFont) : AD_FONT_DEFAULT[post];
+}
+
+/** 広告のコピー: 改行などは空白に、空白は 1 つに、最大 24 文字（大文字・小文字は打ったまま） */
 export function cleanAdTitle(s: string): string {
-  return s.replace(/[\u0000-\u001f\u007f]/g, ' ').replace(/\s+/g, ' ').trim().toUpperCase().slice(0, AD_TITLE_MAX);
+  return s.replace(/[\u0000-\u001f\u007f]/g, ' ').replace(/\s+/g, ' ').trim().slice(0, AD_TITLE_MAX);
 }
 
 /** 日本語など、英数字の字体にない文字を含むか */
@@ -1103,10 +1119,10 @@ function drawCredit(Sk: S, cv: SkCanvas, w: number, h: number, typeface: SkTypef
  * カラースプラッシュ: 行ごとに横幅いっぱい（94%）の巨大な文字を上から積み、人物と絵の具をその前に重ねる。
  * 文字の合計の高さは写真の 62% まで（はみ出すときは全行を同じ割合で縮める）
  */
-export function adBurstCompose(Sk: S, img: SkImage, title: string, typeface: SkTypeface, creditFace: SkTypeface, cm: ClassMap | null): SkImage {
+export function adBurstCompose(Sk: S, img: SkImage, title: string, typeface: SkTypeface, creditFace: SkTypeface, cm: ClassMap | null, color = AD_COLORS.adBurst.magenta as string): SkImage {
   const w = img.width();
   const h = img.height();
-  const lines = burstLines(title).map((t) => glyphs(Sk, t, typeface, AD_BURST_COLOR)).filter((g): g is SkImage => !!g);
+  const lines = burstLines(title).map((t) => glyphs(Sk, t, typeface, color)).filter((g): g is SkImage => !!g);
   const s = surface(Sk, w, h);
   const cv = s.getCanvas();
   cv.drawImage(img, 0, 0);
@@ -1132,18 +1148,18 @@ export function adBurstCompose(Sk: S, img: SkImage, title: string, typeface: SkT
     cv.drawImage(fg, 0, 0, p);
     cv.restore();
   }
-  drawCredit(Sk, cv, w, h, creditFace, AD_BURST_COLOR);
+  drawCredit(Sk, cv, w, h, creditFace, color);
   return snapshot(s);
 }
 
 /** 花のキューブ: 白い文字を 1 行で上の空いたところ（上から 8%）に置く。うすい影をつけて背景から浮かせる */
-export function adCapsuleCompose(Sk: S, img: SkImage, title: string, typeface: SkTypeface, creditFace: SkTypeface): SkImage {
+export function adCapsuleCompose(Sk: S, img: SkImage, title: string, typeface: SkTypeface, creditFace: SkTypeface, color = '#FFFFFF'): SkImage {
   const w = img.width();
   const h = img.height();
   const s = surface(Sk, w, h);
   const cv = s.getCanvas();
   cv.drawImage(img, 0, 0);
-  const g = glyphs(Sk, title, typeface, '#ffffff');
+  const g = glyphs(Sk, title, typeface, color);
   if (g) {
     const lh = Math.min((w * 0.88 * g.height()) / g.width(), h * 0.075);
     const lw = (lh * g.width()) / g.height();
@@ -1158,6 +1174,6 @@ export function adCapsuleCompose(Sk: S, img: SkImage, title: string, typeface: S
     p.setAlphaf(0.95);
     cv.drawImageRectOptions(g, Sk.XYWHRect(0, 0, g.width(), g.height()), r, FILTER_LINEAR, MIPMAP_NONE, p);
   }
-  drawCredit(Sk, cv, w, h, creditFace, '#ffffff');
+  drawCredit(Sk, cv, w, h, creditFace, color === '#111111' ? '#ffffff' : color);
   return snapshot(s);
 }

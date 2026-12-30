@@ -84,7 +84,7 @@ export async function generate(jpegUri: string, style: string, options: Record<s
   const d = new Date();
   form.append('date', `${d.getFullYear()}-${d.getMonth() + 1}-${d.getDate()}`);
   // 題字（title）は端末の中だけで使う（サーバーにも AI にも送らない）
-  for (const [k, v] of Object.entries(options)) if (k !== 'title') form.append(`option.${k}`, v);
+  for (const [k, v] of Object.entries(options)) if (k !== 'title' && k !== 'adFont' && k !== 'adColor') form.append(`option.${k}`, v);
   return call<Generation>('/v1/generate', { method: 'POST', body: form });
 }
 

@@ -5,7 +5,7 @@ import { Asset } from 'expo-asset';
 import type { Style } from '@/lib/api';
 import { storeResult } from '@/lib/files';
 
-import { AD_DEFAULT, adBurstCompose, adCapsuleCompose, cleanAdTitle, needsJpFont, applyLook, RETOUCH, retouch, boothLogo, cleanTitle, coverCompose, coverCrop, coverVariant, crop, FORMAT_JPEG, closeupCompose, mastheadCompose, modeTitle, plateCompose, soften, softLight, y2kTitleLayer } from './core';
+import { AD_DEFAULT, adBurstCompose, adColor, adFont, adCapsuleCompose, cleanAdTitle, needsJpFont, applyLook, RETOUCH, retouch, boothLogo, cleanTitle, coverCompose, coverCrop, coverVariant, crop, FORMAT_JPEG, closeupCompose, mastheadCompose, modeTitle, plateCompose, soften, softLight, y2kTitleLayer } from './core';
 import { finishOf } from './settings';
 import { segment } from './segment';
 
@@ -44,6 +44,7 @@ const FONT_FILES = {
   jp800: require('@/assets/fonts/NotoSansJP-800ExtraBold.ttf'),
   black: require('@/assets/fonts/InterDisplay-900Black.otf'),
   jp900: require('@/assets/fonts/NotoSansJP-900Black.ttf'),
+  serif: require('@/assets/fonts/NotoSerifJP-700Bold.ttf'),
 };
 const faces = new Map<number, Promise<SkTypeface>>();
 function typeface(mod: number): Promise<SkTypeface> {
@@ -129,15 +130,22 @@ export async function finishPhoto(uri: string, style: Style, options: Record<str
   } else if (style.post === 'adBurst' || style.post === 'adCapsule') {
     // 広告ビジュアル: 自分で入れたコピー（空欄なら決まったコピー）を置く。日本語を含むときは日本語の字体
     const title = cleanAdTitle(options.title ?? '') || AD_DEFAULT[style.post];
-    // カラースプラッシュはいちばん太い字（Black）、キューブは ExtraBold
+    // 字体: ゴシック（スプラッシュは Black、キューブは ExtraBold）/ セリフ（明朝）/ モード（Bodoni、日本語を含むときはセリフ）
     const jp = needsJpFont(title);
-    const face = await typeface(style.post === 'adBurst' ? (jp ? FONT_FILES.jp900 : FONT_FILES.black) : jp ? FONT_FILES.jp800 : FONT_FILES.y2k);
+    const font = adFont(style.post, options.adFont);
+    const file =
+      font === 'serif' || (font === 'mode' && jp) ? FONT_FILES.serif
+      : font === 'mode' ? FONT_FILES.mode
+      : style.post === 'adBurst' ? (jp ? FONT_FILES.jp900 : FONT_FILES.black)
+      : jp ? FONT_FILES.jp800 : FONT_FILES.y2k;
+    const face = await typeface(file);
+    const color = adColor(style.post, options.adColor);
     const credit = await typeface(FONT_FILES.inter700);
     if (style.post === 'adBurst') {
       const cm = await segment(img, 'contain').catch(() => null);
-      img = adBurstCompose(Skia, img, title, face, credit, cm);
+      img = adBurstCompose(Skia, img, title, face, credit, cm, color);
     } else {
-      img = adCapsuleCompose(Skia, img, title, face, credit);
+      img = adCapsuleCompose(Skia, img, title, face, credit, color);
     }
   }
   return storeResult(img.encodeToBytes(FORMAT_JPEG, 95), `${name}.jpg`);

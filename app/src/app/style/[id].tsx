@@ -10,7 +10,7 @@ import { Ambient } from '@/components/ambient';
 import { Glass } from '@/components/glass';
 import { Button, Caption, Check, depth, Lift, Pill, RoundAction } from '@/components/ui';
 import { C, f, fl } from '@/constants/theme';
-import { AD_DEFAULT, AD_TITLE_MAX, cleanAdTitle, cleanTitle, TITLE_MAX } from '@/finish/core';
+import { AD_COLORS, AD_DEFAULT, AD_FONTS, AD_TITLE_MAX, adColor, adFont, cleanAdTitle, cleanTitle, TITLE_MAX } from '@/finish/core';
 import { API_URL } from '@/lib/api';
 import { lang, t } from '@/lib/i18n';
 import { setState, useStore } from '@/lib/store';
@@ -120,6 +120,22 @@ export default function StyleScreen() {
                 {cleanAdTitle(options.title ?? '') ? `${t.adTitlePreview} ${cleanAdTitle(options.title ?? '')}` : t.adTitleNote}
                 {style.post === 'adBurst' ? `\n${t.adTitleSplit}` : ''}
               </Text>
+              <View style={{ marginTop: 20 }}>
+                <Caption>{t.adFontLabel}</Caption>
+                <View style={s.row}>
+                  {AD_FONTS.map((k) => (
+                    <Pill key={k} label={t.adFonts[k]} on={adFont(style.post as 'adBurst', options.adFont) === k} onPress={() => setOptions({ ...options, adFont: k })} />
+                  ))}
+                </View>
+              </View>
+              <View style={{ marginTop: 20 }}>
+                <Caption>{t.adColorLabel}</Caption>
+                <View style={s.row}>
+                  {Object.entries(AD_COLORS[style.post]).map(([k, hex]) => (
+                    <Pill key={k} label={`● ${t.adColors[k as keyof typeof t.adColors]}`} on={adColor(style.post as 'adBurst', options.adColor) === hex} onPress={() => setOptions({ ...options, adColor: k })} />
+                  ))}
+                </View>
+              </View>
             </View>
           )}
 
