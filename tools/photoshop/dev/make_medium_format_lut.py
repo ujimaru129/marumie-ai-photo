@@ -31,7 +31,13 @@ def to_rgb(L, a, b):
 TONE_X = [0, 10, 25, 50, 75, 90, 100]
 TONE_Y = [4.5, 10, 22, 47, 71.5, 83.5, 90]
 
-def grade(rgb):
+# ポートレート用（2026-12-30）：明るい肌の色を抜かない（元の版は明るい所ほど色を抜くので、白い肌が灰色っぽくなる）。
+# 肌を少しだけ明るく、黄みの強い影は少し赤み側へ。黒の浮きと緑かぶりは弱め、白は 240 前後まで使う
+TONE_Y_PORTRAIT = [3, 9.5, 23.5, 50, 75.5, 87.5, 94]
+
+def grade_portrait(rgb): return grade(rgb, True)
+
+def grade(rgb, portrait=False):
     L, a, b = to_lab(np.clip(rgb, 0, 1))
     C, h = np.hypot(a, b), np.degrees(np.arctan2(b, a)) % 360
     colored = smooth(3, 14, C)                                   # ほぼ灰色の所では色相の処理をしない
@@ -42,10 +48,15 @@ def grade(rgb):
     sat = 0.84 - 0.44 * green - 0.10 * sky + 0.08 * warm
     C2 = C * sat
     C2 = np.where(C2 > 18, 18 + 26 * (1 - np.exp(-(C2 - 18) / 26)), C2)   # 強い色ほど抑える（色飽和をなめらかに）
-    C2 = C2 * (1 - 0.55 * smooth(78, 100, L))                    # 明るい所ほど色を抜く
+    fade = 0.55 * (1 - 0.9 * warm) if portrait else 0.55
+    C2 = C2 * (1 - fade * smooth(78, 100, L))                    # 明るい所ほど色を抜く
+    if portrait:
+        C2 = C2 * (1 + 0.14 * warm + 0.45 * warm * smooth(80, 94, L))   # 白く飛びかけた肌ほど色を戻す
+        dh = dh - 8 * bump(h, 74, 26)                            # 黄みの強い肌を少し赤み側へ
     h2 = np.radians(h + dh * colored)
 
-    L2 = pchip(TONE_X, TONE_Y, np.clip(L, 0, 100))
+    L2 = pchip(TONE_X, TONE_Y_PORTRAIT if portrait else TONE_Y, np.clip(L, 0, 100))
+    if portrait: L2 = L2 + 1.8 * warm * smooth(35, 60, L2) * smooth(92, 75, L2)   # 肌を少しだけ明るく
     L2 = L2 - 5.0 * green * smooth(4, 30, C) * smooth(8, 30, L2)  # 緑を深く
     L2 = L2 + 4.0 * sky * smooth(10, 45, C) * smooth(20, 45, L2)  # 青は重くしない
 
@@ -53,6 +64,7 @@ def grade(rgb):
     shadow, mid = smooth(48, 8, L2), smooth(8, 35, L2) * smooth(88, 55, L2)
     ta = -4.0 * shadow * keep - 2.2 * mid * keep - 0.9 * keep
     tb = 2.0 * shadow * keep + 0.6 * mid
+    if portrait: ta, tb = ta * 0.6, tb * 0.6
     ta, tb = ta * smooth(-6, 6, L2), tb * smooth(-6, 6, L2)
     return np.clip(to_rgb(L2, C2 * np.cos(h2) + ta, C2 * np.sin(h2) + tb), 0, 1)
 

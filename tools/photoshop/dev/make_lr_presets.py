@@ -12,7 +12,7 @@
 import re, sys, uuid
 sys.path.insert(0, __file__.rsplit('/', 1)[0])
 from make_hidamari_profile import profile_xmp
-from make_medium_format_lut import grade as medium_format_grade
+from make_medium_format_lut import grade as medium_format_grade, grade_portrait
 
 NIJIMI = {
     'Contrast2012': '+25', 'Highlights2012': '-15', 'Blacks2012': '-5', 'Vibrance': '-5',
@@ -230,6 +230,12 @@ MEDIUM_FORMAT.update({
     'Glow': '18', 'GlowRange': '50', 'GlowSpread': '40', 'GlowStyle': '0',
 })
 
+# ポートレート用。明るい肌を残すためハイライトを少し強めに戻し、質感・周辺光量・粒子・グローは弱め。露出と WB は書かない（写真ごとに決める）
+MEDIUM_FORMAT_PORTRAIT = dict(MEDIUM_FORMAT, **{
+    'Highlights2012': '-42', 'Shadows2012': '+10', 'Whites2012': '-4', 'Texture': '-6', 'Clarity2012': '-4',
+    'PostCropVignetteAmount': '-5', 'GrainAmount': '8', 'Glow': '10',
+})
+
 def curves_xml(curve):
     """トーンカーブ（点）。curve が None なら書かない。RGB 別のカーブはいつも直線"""
     if curve is None:
@@ -324,6 +330,10 @@ if __name__ == '__main__':
     open(f'{d}/MARUMIE Medium Format.xmp', 'w', encoding='utf-8').write(mf[0])
     open(f'{d}/MARUMIE Medium Format Preset.xmp', 'w', encoding='utf-8').write(
         preset('MARUMIE Medium Format', MEDIUM_FORMAT, lut_look('MARUMIE Medium Format', '1', *mf), 'MARUMIE', curve=LINEAR))
+    mfp = profile_xmp('MARUMIE Medium Format Portrait', grade=grade_portrait, uid_name='MARUMIE Medium Format Portrait')
+    open(f'{d}/MARUMIE Medium Format Portrait.xmp', 'w', encoding='utf-8').write(mfp[0])
+    open(f'{d}/MARUMIE Medium Format Portrait Preset.xmp', 'w', encoding='utf-8').write(
+        preset('MARUMIE Medium Format Portrait', MEDIUM_FORMAT_PORTRAIT, lut_look('MARUMIE Medium Format Portrait', '1', *mfp), 'MARUMIE', curve=LINEAR))
     for name, a, s, f in GRAIN:
         open(f'{d}/{name} Preset.xmp', 'w', encoding='utf-8').write(
             preset(name, {'GrainAmount': a, 'GrainSize': s, 'GrainFrequency': f}, '', 'MARUMIE', group='MARUMIE Grain'))

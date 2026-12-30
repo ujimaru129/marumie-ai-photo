@@ -14,6 +14,8 @@ python3 "$SRC"/cube2icc.py "$SRC"/../../assets/luts/MARUMIE_Medium_Format_65.cub
 cp "$SRC"/../../assets/luts/MARUMIE_Medium_Format_33.cube "$DST"/
 cp "$SRC"/../../assets/luts/MARUMIE_Medium_Format_Profile.xmp "$HOME/Library/Application Support/Adobe/CameraRaw/Settings/MARUMIE Medium Format.xmp"
 cp "$SRC"/../../assets/luts/MARUMIE_Medium_Format_Preset.xmp "$HOME/Library/Application Support/Adobe/CameraRaw/Settings/MARUMIE Medium Format Preset.xmp"
+cp "$SRC"/../../assets/luts/MARUMIE_Medium_Format_Portrait_Profile.xmp "$HOME/Library/Application Support/Adobe/CameraRaw/Settings/MARUMIE Medium Format Portrait.xmp"
+cp "$SRC"/../../assets/luts/MARUMIE_Medium_Format_Portrait_Preset.xmp "$HOME/Library/Application Support/Adobe/CameraRaw/Settings/MARUMIE Medium Format Portrait Preset.xmp"
 # 4 色パレット 10 種の LUT（Palette アクション用の ICC と、ほかのアプリ用の .cube）
 for f in "$SRC"/../../assets/luts/MARUMIE_Palette_*_33.cube; do
   b="$(basename "$f" _33.cube)"
