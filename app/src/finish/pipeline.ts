@@ -42,6 +42,8 @@ const FONT_FILES = {
   y2k: require('@/assets/fonts/Inter-800ExtraBold.ttf'),
   inter700: require('@/assets/fonts/Inter-700Bold.ttf'),
   jp800: require('@/assets/fonts/NotoSansJP-800ExtraBold.ttf'),
+  black: require('@/assets/fonts/InterDisplay-900Black.otf'),
+  jp900: require('@/assets/fonts/NotoSansJP-900Black.ttf'),
 };
 const faces = new Map<number, Promise<SkTypeface>>();
 function typeface(mod: number): Promise<SkTypeface> {
@@ -127,7 +129,9 @@ export async function finishPhoto(uri: string, style: Style, options: Record<str
   } else if (style.post === 'adBurst' || style.post === 'adCapsule') {
     // 広告ビジュアル: 自分で入れたコピー（空欄なら決まったコピー）を置く。日本語を含むときは日本語の字体
     const title = cleanAdTitle(options.title ?? '') || AD_DEFAULT[style.post];
-    const face = await typeface(needsJpFont(title) ? FONT_FILES.jp800 : FONT_FILES.y2k);
+    // カラースプラッシュはいちばん太い字（Black）、キューブは ExtraBold
+    const jp = needsJpFont(title);
+    const face = await typeface(style.post === 'adBurst' ? (jp ? FONT_FILES.jp900 : FONT_FILES.black) : jp ? FONT_FILES.jp800 : FONT_FILES.y2k);
     const credit = await typeface(FONT_FILES.inter700);
     if (style.post === 'adBurst') {
       const cm = await segment(img, 'contain').catch(() => null);
