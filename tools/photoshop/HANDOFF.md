@@ -176,6 +176,8 @@
 
 - Cinema HDR（2026-12-31、Lightroom のみ）：合成した RAW（DNG）の色見本を Photoshop の Camera Raw で HDR 現像して数値を決めた。Cinema の LUT は HDR でも 1.0 で切れず、適用量を上げるほど光が圧縮される（元の 4.6 倍 → 100% で 2.4 倍、80% で 2.6 倍前後）。肌の AI マスクは色見本では試せないので、全面のマスクで代用した。実写・SDR 表示・Instagram での見え方は未確認。
 
+- Cinema HDR TIFF（2026-12-31、Lightroom のみ）：TIFF の色見本を Photoshop の Camera Raw で現像して確認（明るい無彩色は 2〜3 倍、中間は不変。「除く」を全面にすると持ち上げは 0）。スクリプトで開くと AI マスクは計算されないため、「被写体を除く」の自動検出は未確認。
+
 ### 未テスト
 - Batch の ScriptUI ダイアログの操作そのもの
 - Photoshop 2027 で、ゆがみの画面が実際に開くか（Contour / Leg Slim / Arm Slim をアクションから）
