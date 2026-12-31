@@ -304,6 +304,60 @@ def skin_mask_xml(name, values):
    </crs:MaskGroupBasedCorrections>
 '''
 
+# Cinema HDR TIFF（2026-12-31、画面・SNS 用。レタッチ済みの TIFF 向け）。土台は Cinema Portrait（120）と同じ値。
+# TIFF には白より明るい情報がないので、明るい所（輝度 78〜96% でなめらかに始まる）をマスクで +2 段持ち上げる。人物は除く（肌と明るい髪を光らせない）。
+CINEMA_HDR_TIFF = dict(CINEMA_PORTRAIT, HDREditMode='1', HDRMaxValue='+2.3')
+
+def lights_mask_xml(name, ev, lum_range):
+    sid = lambda k: uuid.uuid5(uuid.NAMESPACE_URL, f'marumie/mask/{name}/{k}').hex.upper()
+    values = {'Exposure2012': '%.6f' % (ev / 4)}      # LocalExposure2012 は 1 段 = 0.25
+    local = ''.join(f'       crs:Local{k}="{values.get(k, "0")}"\n' for k in LOCAL_XMP)
+    return f'''     <rdf:li>
+      <rdf:Description
+       crs:What="Correction"
+       crs:CorrectionAmount="1"
+       crs:CorrectionActive="true"
+       crs:CorrectionName="光（HDR）"
+       crs:CorrectionSyncID="{sid('lights')}"
+{local.rstrip()}>
+      <crs:CorrectionMasks>
+       <rdf:Seq>
+        <rdf:li>
+         <rdf:Description
+          crs:What="Mask/RangeMask"
+          crs:MaskActive="true"
+          crs:MaskName="明るい所"
+          crs:MaskBlendMode="0"
+          crs:MaskInverted="false"
+          crs:MaskSyncID="{sid('range')}"
+          crs:MaskValue="1">
+         <crs:CorrectionRangeMask
+          crs:Version="+3"
+          crs:Type="2"
+          crs:Invert="False"
+          crs:SampleType="0"
+          crs:LumRange="{lum_range}"
+          crs:LuminanceDepthSampleInfo="0.000000 0.500000 0.500000"/>
+         </rdf:Description>
+        </rdf:li>
+        <rdf:li
+         crs:What="Mask/Image"
+         crs:MaskActive="true"
+         crs:MaskName="被写体を除く"
+         crs:MaskBlendMode="1"
+         crs:MaskInverted="false"
+         crs:MaskSyncID="{sid('subject')}"
+         crs:MaskValue="0"
+         crs:MaskVersion="1"
+         crs:MaskSubType="1"
+         crs:ReferencePoint="0.500000 0.500000"
+         crs:ErrorReason="0"/>
+       </rdf:Seq>
+      </crs:CorrectionMasks>
+      </rdf:Description>
+     </rdf:li>
+'''
+
 def curves_xml(curve):
     """トーンカーブ（点）。curve が None なら書かない。RGB 別のカーブはいつも直線"""
     if curve is None:
@@ -396,6 +450,13 @@ if __name__ == '__main__':
     open(f'{d}/MARUMIE Cinema HDR Preset.xmp', 'w', encoding='utf-8').write(
         preset('MARUMIE Cinema HDR', CINEMA_HDR, hidamari_look('0.8'), 'MARUMIE', curve=LINEAR,
                extra=skin_mask_xml('MARUMIE Cinema HDR', CINEMA_HDR_SKIN)))
+    skin = skin_mask_xml('MARUMIE Cinema HDR TIFF', CINEMA_PORTRAIT_SKIN)
+    end = '    </rdf:Seq>\n   </crs:MaskGroupBasedCorrections>'
+    assert skin.count(end) == 1
+    skin = skin.replace(end, lights_mask_xml('MARUMIE Cinema HDR TIFF', 2, '0.780000 0.960000 1.000000 1.000000') + end)
+    open(f'{d}/MARUMIE Cinema HDR TIFF Preset.xmp', 'w', encoding='utf-8').write(
+        preset('MARUMIE Cinema HDR TIFF', CINEMA_HDR_TIFF, hidamari_look('1.2'), 'MARUMIE', curve=LINEAR,
+               extra=point_color_xml(CINEMA_PORTRAIT_POINT) + skin))
     open(f'{d}/MARUMIE Nijimi Preset.xmp', 'w', encoding='utf-8').write(
         preset('MARUMIE Nijimi', NIJIMI, ADOBE_COLOR, 'Nijimi by stilllife / MARUMIE', curve=LINEAR))
     open(f'{d}/MARUMIE Nijimi Pro Neg Preset.xmp', 'w', encoding='utf-8').write(
