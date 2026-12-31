@@ -248,6 +248,13 @@ CINEMA_PORTRAIT.update({
 CINEMA_PORTRAIT_STRONG = dict(CINEMA_PORTRAIT, Saturation='-5', Blacks2012='0', Contrast2012='0')
 CINEMA_PORTRAIT_SKIN = {'LocalTemperature': '0.056058', 'LocalTint': '0.060718', 'LocalSaturation': '0.077645', 'LocalTexture': '0.081414'}
 CINEMA_PORTRAIT_STRONG_SKIN = dict(CINEMA_PORTRAIT_SKIN, LocalTint='0.11')
+# Cinema HDR（2026-12-31、画面・SNS 用。RAW 向け）。HDR 編集をオンにして、Cinema 80 の上でライトと反射だけを光らせる。
+# 肌はマスクで抑え、明るい肌が画面の白（1.0）を超えないようにする。上限 2.3 段はスマホの画面に合わせた値。
+# CameraProfile は書かない（写真で選んでいるフィルムシミュレーションを土台に残す）。露出と WB も書かない。
+CINEMA_HDR = {k: v for k, v in HIDAMARI.items() if k != 'CameraProfile'}
+CINEMA_HDR.update({'HDREditMode': '1', 'HDRMaxValue': '+2.3'})
+CINEMA_HDR_SKIN = {'LocalExposure2012': '-0.025', 'LocalHighlights2012': '-0.6',
+                   'LocalTemperature': '0.056058', 'LocalTint': '0.060718', 'LocalSaturation': '0.077645'}
 # 並び：元の色相・彩度・輝度、色相・彩度・輝度の変化、範囲、色相の範囲 4 つ、彩度の範囲 4 つ、輝度の範囲 4 つ
 CINEMA_PORTRAIT_POINT = [5.62223, 0.451157, 0.283033, 0, -0.1, 0, 0.5, 0, 0.33, 0.67, 1, 0, 0.27, 0.63, 1, 0, 0.39, 0.75, 1]
 
@@ -386,6 +393,9 @@ if __name__ == '__main__':
     open(f'{d}/MARUMIE Cinema Portrait Strong Preset.xmp', 'w', encoding='utf-8').write(
         preset('MARUMIE Cinema Portrait Strong', CINEMA_PORTRAIT_STRONG, hidamari_look('2'), 'MARUMIE', curve=LINEAR,
                extra=point_color_xml(CINEMA_PORTRAIT_POINT) + skin_mask_xml('MARUMIE Cinema Portrait Strong', CINEMA_PORTRAIT_STRONG_SKIN)))
+    open(f'{d}/MARUMIE Cinema HDR Preset.xmp', 'w', encoding='utf-8').write(
+        preset('MARUMIE Cinema HDR', CINEMA_HDR, hidamari_look('0.8'), 'MARUMIE', curve=LINEAR,
+               extra=skin_mask_xml('MARUMIE Cinema HDR', CINEMA_HDR_SKIN)))
     open(f'{d}/MARUMIE Nijimi Preset.xmp', 'w', encoding='utf-8').write(
         preset('MARUMIE Nijimi', NIJIMI, ADOBE_COLOR, 'Nijimi by stilllife / MARUMIE', curve=LINEAR))
     open(f'{d}/MARUMIE Nijimi Pro Neg Preset.xmp', 'w', encoding='utf-8').write(

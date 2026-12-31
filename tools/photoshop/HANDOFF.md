@@ -174,6 +174,8 @@
 
 - Cinema Portrait（2026-12-30、Lightroom のみ）：ユーザーの希望「この設定をプリセットにして」。値はカタログの Adobe_imageDevelopSettings から読んだ（カタログは写しを読むだけ）。元のマスクは「人物 1」（MaskSubCategoryID 20036、組み合わせの意味は未確認）で、プリセットでは Adobe の Adaptive と同じ書き方で顔の肌（2）と体の肌（4）にした。ユーザーが 2 枚に適用し、マスクが写真ごとに検出されていることをカタログで確認済み。強め（Cinema Portrait Strong、Cinema 200）も追加。強めの補正値（黒 0、コントラスト 0、色かぶり +11）の見え方は未確認。
 
+- Cinema HDR（2026-12-31、Lightroom のみ）：合成した RAW（DNG）の色見本を Photoshop の Camera Raw で HDR 現像して数値を決めた。Cinema の LUT は HDR でも 1.0 で切れず、適用量を上げるほど光が圧縮される（元の 4.6 倍 → 100% で 2.4 倍、80% で 2.6 倍前後）。肌の AI マスクは色見本では試せないので、全面のマスクで代用した。実写・SDR 表示・Instagram での見え方は未確認。
+
 ### 未テスト
 - Batch の ScriptUI ダイアログの操作そのもの
 - Photoshop 2027 で、ゆがみの画面が実際に開くか（Contour / Leg Slim / Arm Slim をアクションから）
